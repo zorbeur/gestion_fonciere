@@ -1,0 +1,329 @@
+{% extends "base.html" %}
+
+{% block title %}Espace Coopérateur & Régie Foncière - Gestion Foncière{% endblock %}
+
+{% block content %}
+<div class="py-2">
+    <!-- En-tête Espace Coopérateur -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 p-4 bg-white rounded-4 border shadow-sm" style="border-left: 5px solid var(--color-gold) !important;">
+        <div class="d-flex align-items-center gap-3">
+            <div class="brand-emblem" style="width: 54px; height: 54px; font-size: 1.4rem;">
+                <i class="fa-solid fa-briefcase" style="color: var(--color-gold);"></i>
+            </div>
+            <div>
+                <h1 class="h4 font-display fw-bold text-dark mb-1">Régie Foncière : {{ current_user.nom }}</h1>
+                <p class="text-muted small mb-0">{{ current_user.email }} • Coopérateur Partenaire Agréé</p>
+            </div>
+        </div>
+        <a href="{{ url_for('ajouter_bien') }}" class="btn rounded-pill px-4 py-2 font-display fw-bold shadow-sm" style="background: var(--color-basalt); color: var(--color-gold);">
+            <i class="fa-solid fa-plus me-1"></i> Enregistrer un nouveau bien
+        </a>
+    </div>
+
+    <!-- Statistiques Clés Basalte & Or -->
+    {% set valides = biens | selectattr('valide', 'equalto', true) | list | length %}
+    {% set en_attente = biens|length - valides %}
+    <div class="row g-3 mb-4">
+        <div class="col-md-4 col-sm-6">
+            <div class="p-3 bg-white rounded-4 border shadow-sm d-flex align-items-center gap-3">
+                <div class="brand-emblem" style="width: 46px; height: 46px; font-size: 1.2rem;">
+                    <i class="fa-solid fa-layer-group"></i>
+                </div>
+                <div>
+                    <div class="h4 font-display fw-bold mb-0 text-dark">{{ biens|length }}</div>
+                    <div class="small text-muted">Biens dans votre registre</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 col-sm-6">
+            <div class="p-3 bg-white rounded-4 border shadow-sm d-flex align-items-center gap-3">
+                <div class="brand-emblem" style="width: 46px; height: 46px; font-size: 1.2rem; border-color: rgba(11, 79, 68, 0.4);">
+                    <i class="fa-solid fa-circle-check" style="color: var(--color-emerald-accent);"></i>
+                </div>
+                <div>
+                    <div class="h4 font-display fw-bold mb-0" style="color: var(--color-emerald);">{{ valides }} audités & en ligne</div>
+                    <div class="small text-muted">{{ en_attente }} en cours d'instruction</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 col-sm-12">
+            <div class="p-3 bg-white rounded-4 border shadow-sm d-flex align-items-center gap-3">
+                <div class="brand-emblem" style="width: 46px; height: 46px; font-size: 1.2rem; border-color: var(--color-hairline-gold);">
+                    <i class="fa-regular fa-calendar-check" style="color: var(--color-gold);"></i>
+                </div>
+                <div>
+                    <div class="h4 font-display fw-bold mb-0 text-dark">{{ demandes_visite|length }}</div>
+                    <div class="small text-muted">Visites sollicitées</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Onglets de Gestion -->
+    <ul class="nav nav-pills gap-2 mb-4" id="coopTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active font-display fw-bold rounded-pill px-4 py-2" id="annonces-tab" data-bs-toggle="pill" data-bs-target="#tab-annonces" type="button" role="tab" style="background: var(--color-basalt); color: var(--color-gold);">
+                <i class="fa-solid fa-building me-2"></i> Mon Registre ({{ biens|length }})
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link font-display fw-bold rounded-pill px-4 py-2 border text-dark" id="visites-tab" data-bs-toggle="pill" data-bs-target="#tab-visites" type="button" role="tab" style="background: var(--color-surface);">
+                <i class="fa-regular fa-calendar-days me-2" style="color: var(--color-gold);"></i> Visites Sollicitées ({{ demandes_visite|length }})
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="coopTabsContent">
+        <!-- ONGLET 1 : MON REGISTRE -->
+        <div class="tab-pane fade show active" id="tab-annonces" role="tabpanel">
+            <!-- Barre de filtre interne -->
+            <div class="p-3 bg-white rounded-4 border shadow-sm mb-4">
+                <form method="GET" class="row g-2 align-items-center">
+                    <div class="col-md-3 col-6">
+                        <select class="form-select form-select-sm rounded-pill" name="type_bien">
+                            <option value="">Tous les types</option>
+                            <option value="terrain" {% if request.args.get('type_bien') == 'terrain' %}selected{% endif %}>Terrain / Titre Foncier</option>
+                            <option value="maison" {% if request.args.get('type_bien') == 'maison' %}selected{% endif %}>Villa / Maison</option>
+                            <option value="appartement" {% if request.args.get('type_bien') == 'appartement' %}selected{% endif %}>Appartement</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <select class="form-select form-select-sm rounded-pill" name="statut">
+                            <option value="">Tous statuts</option>
+                            <option value="vente" {% if request.args.get('statut') == 'vente' %}selected{% endif %}>À Vendre</option>
+                            <option value="location" {% if request.args.get('statut') == 'location' %}selected{% endif %}>À Louer</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <select class="form-select form-select-sm rounded-pill" name="validation">
+                            <option value="">Tous les états</option>
+                            <option value="valide" {% if request.args.get('validation') == 'valide' %}selected{% endif %}>Validés (en ligne)</option>
+                            <option value="en_attente" {% if request.args.get('validation') == 'en_attente' %}selected{% endif %}>En attente</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <button type="submit" class="btn btn-sm w-100 rounded-pill font-display fw-bold" style="background: var(--color-basalt); color: var(--color-gold);">
+                            <i class="fa-solid fa-filter me-1"></i> Filtrer le registre
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Grille du Registre -->
+            {% if biens %}
+            <div class="row g-4">
+                {% for bien in biens %}
+                <div class="col-lg-4 col-md-6">
+                    <div class="card-estate-dossier">
+                        <!-- Media Frame -->
+                        <div class="estate-visual-frame">
+                            {% if bien.statut == 'vente' %}
+                                <span class="seal-status-pill seal-vente">✦ Vente</span>
+                            {% else %}
+                                <span class="seal-status-pill seal-location">❖ Location</span>
+                            {% endif %}
+
+                            {% if bien.titre_certifie %}
+                                <span class="seal-titre-certifie">
+                                    <i class="fa-solid fa-shield-halved"></i> Titre Vérifié
+                                </span>
+                            {% endif %}
+
+                            {% if bien.medias and bien.medias|length > 0 %}
+                                {% set m = bien.medias[0] %}
+                                {% if m.type == 'image' %}
+                                    <img src="{{ url_for('uploaded_file', filename=m.url) }}" class="estate-photo" alt="{{ bien.titre }}">
+                                {% else %}
+                                    <video src="{{ url_for('uploaded_file', filename=m.url) }}" class="estate-photo"></video>
+                                {% endif %}
+                            {% else %}
+                                <img src="{{ url_for('static', filename='placeholder.png') }}" class="estate-photo" alt="Pas d'image">
+                            {% endif %}
+                        </div>
+
+                        <!-- Body -->
+                        <div class="estate-dossier-body">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <div class="estate-price-headline mb-0">
+                                    {{ "{:,.0f}".format(bien.prix).replace(',', ' ') }} <span class="estate-currency-suffix">FCFA</span>
+                                </div>
+                                {% if bien.valide %}
+                                    <span class="badge rounded-pill px-2 py-1 small fw-bold" style="background: var(--color-emerald-light); color: var(--color-emerald);">
+                                        <i class="fa-solid fa-check me-1"></i> En ligne
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill px-2 py-1 small fw-bold">
+                                        <i class="fa-solid fa-clock me-1"></i> En audit
+                                    </span>
+                                {% endif %}
+                            </div>
+
+                            <h3 class="estate-dossier-title">
+                                <a href="{{ url_for('voir_bien', id=bien.id) }}">
+                                    {{ bien.titre }}
+                                </a>
+                            </h3>
+
+                            <div class="estate-specs-strip">
+                                <i class="fa-solid fa-location-dot"></i>
+                                <span>{{ bien.type_bien|capitalize }} • {{ bien.medias|length }} média(s)</span>
+                            </div>
+
+                            <div class="estate-dossier-footer mt-3">
+                                <div class="d-flex gap-1">
+                                    <a href="{{ url_for('voir_bien', id=bien.id) }}" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1" title="Consulter">
+                                        <i class="fa-solid fa-eye"></i>
+                                    </a>
+                                    <a href="{{ url_for('modifier_bien', id=bien.id) }}" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1" title="Modifier">
+                                        <i class="fa-solid fa-pen-nib"></i>
+                                    </a>
+                                </div>
+                                <form method="POST" action="{{ url_for('supprimer_bien', id=bien.id) }}" class="d-inline" onsubmit="return confirm('Confirmez-vous le retrait de cette annonce ?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-1" title="Supprimer">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center py-5 bg-white rounded-4 border shadow-sm">
+                <div class="text-muted mb-3" style="font-size: 3.5rem;">
+                    <i class="fa-solid fa-folder-open text-secondary"></i>
+                </div>
+                <h5 class="font-display fw-bold text-dark">Aucune annonce trouvée dans votre registre</h5>
+                <p class="text-muted small max-w-md mx-auto mb-4" style="max-width: 440px;">
+                    Vous n'avez pas encore déposé de propriété ou aucun bien ne correspond à vos filtres actuels.
+                </p>
+                <a href="{{ url_for('ajouter_bien') }}" class="btn rounded-pill px-4 font-display fw-bold" style="background: var(--color-basalt); color: var(--color-gold);">
+                    <i class="fa-solid fa-plus me-1"></i> Déposer ma première annonce
+                </a>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- ONGLET 2 : VISITES SOLLICITÉES -->
+        <div class="tab-pane fade" id="tab-visites" role="tabpanel">
+            {% if demandes_visite %}
+            <div class="bg-white rounded-4 border overflow-hidden shadow-sm">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" class="ps-4 py-3 font-display">Bien Concerné</th>
+                                <th scope="col" class="py-3 font-display">Visiteur</th>
+                                <th scope="col" class="py-3 font-display">Liaison Directe</th>
+                                <th scope="col" class="py-3 font-display">Créneau Demandé</th>
+                                <th scope="col" class="py-3 font-display">Statut</th>
+                                <th scope="col" class="text-end pe-4 py-3 font-display">Validation</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for d in demandes_visite %}
+                            <tr id="visite-row-{{ d.id }}">
+                                <td class="ps-4 py-3">
+                                    <div class="fw-bold font-display text-dark">
+                                        <a href="{{ url_for('voir_bien', id=d.bien.id) }}" class="text-dark text-decoration-none">
+                                            {{ d.bien.titre }}
+                                        </a>
+                                    </div>
+                                    <div class="small text-muted font-monospace">Réf: #SN-{{ d.bien.id }}</div>
+                                </td>
+                                <td>
+                                    <div class="fw-bold text-dark">{{ d.nom }}</div>
+                                    {% if d.message %}
+                                    <div class="small text-muted text-truncate" style="max-width: 220px;" title="{{ d.message }}">
+                                        "{{ d.message }}"
+                                    </div>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% set clean_d_phone = d.telephone|replace(' ', '')|replace('-', '')|replace('.', '')|replace('+', '') %}
+                                    <a href="https://wa.me/{{ clean_d_phone }}" target="_blank" class="btn btn-xs rounded-pill px-2 py-1 text-decoration-none small fw-bold" style="background: #25d366; color: #ffffff;" title="Échanger sur WhatsApp">
+                                        <i class="fa-brands fa-whatsapp"></i> {{ d.telephone }}
+                                    </a>
+                                    <div class="small text-muted mt-1">{{ d.email }}</div>
+                                </td>
+                                <td>
+                                    <div class="fw-bold text-dark">{{ d.date_visite.strftime('%d/%m/%Y à %H:%M') }}</div>
+                                    <div class="small text-muted">Reçu le {{ d.date_creation.strftime('%d/%m/%Y') }}</div>
+                                </td>
+                                <td>
+                                    <span id="badge-statut-{{ d.id }}">
+                                        {% if d.statut == 'confirmee' %}
+                                            <span class="badge rounded-pill px-3 py-1 fw-bold" style="background: var(--color-emerald-light); color: var(--color-emerald); border: 1px solid rgba(11, 79, 68, 0.2);">
+                                                <i class="fa-solid fa-check me-1"></i> Confirmée
+                                            </span>
+                                        {% elif d.statut == 'annulee' %}
+                                            <span class="badge rounded-pill px-3 py-1 fw-bold" style="background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5;">
+                                                <i class="fa-solid fa-xmark me-1"></i> Annulée
+                                            </span>
+                                        {% else %}
+                                            <span class="badge rounded-pill px-3 py-1 fw-bold" style="background: var(--color-gold-light); color: var(--color-gold); border: 1px solid var(--color-hairline-gold);">
+                                                <i class="fa-solid fa-clock me-1"></i> En attente
+                                            </span>
+                                        {% endif %}
+                                    </span>
+                                </td>
+                                <td class="text-end pe-4">
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-success rounded-pill px-2 py-1 me-1" onclick="updateStatutVisite({{ d.id }}, 'confirmee')" title="Confirmer le créneau">
+                                            <i class="fa-solid fa-check me-1"></i> Confirmer
+                                        </button>
+                                        <button type="button" class="btn btn-outline-danger rounded-pill px-2 py-1" onclick="updateStatutVisite({{ d.id }}, 'annulee')" title="Décliner">
+                                            <i class="fa-solid fa-xmark me-1"></i> Décliner
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% else %}
+            <div class="text-center py-5 bg-white rounded-4 border shadow-sm">
+                <div class="text-muted mb-3" style="font-size: 3.5rem;">
+                    <i class="fa-regular fa-calendar-check text-secondary"></i>
+                </div>
+                <h5 class="font-display fw-bold text-dark">Aucune visite sollicitée actuellement</h5>
+                <p class="text-muted small max-w-md mx-auto mb-0" style="max-width: 440px;">
+                    Dès qu'un acquéreur prend rendez-vous sur une de vos propriétés, la demande apparaîtra ici avec son WhatsApp direct.
+                </p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function updateStatutVisite(demandeId, nouveauStatut) {
+    fetch('/api/demande_visite/' + demandeId + '/statut', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ statut: nouveauStatut })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data && data.success) {
+            const badgeSpan = document.getElementById('badge-statut-' + demandeId);
+            if (badgeSpan) {
+                if (nouveauStatut === 'confirmee') {
+                    badgeSpan.innerHTML = '<span class="badge rounded-pill px-3 py-1 fw-bold" style="background: var(--color-emerald-light); color: var(--color-emerald); border: 1px solid rgba(11, 79, 68, 0.2);"><i class="fa-solid fa-check me-1"></i> Confirmée</span>';
+                } else if (nouveauStatut === 'annulee') {
+                    badgeSpan.innerHTML = '<span class="badge rounded-pill px-3 py-1 fw-bold" style="background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5;"><i class="fa-solid fa-xmark me-1"></i> Annulée</span>';
+                } else {
+                    badgeSpan.innerHTML = '<span class="badge rounded-pill px-3 py-1 fw-bold" style="background: var(--color-gold-light); color: var(--color-gold); border: 1px solid var(--color-hairline-gold);"><i class="fa-solid fa-clock me-1"></i> En attente</span>';
+                }
+            }
+        }
+    })
+    .catch(err => console.error(err));
+}
+</script>
+{% endblock %}

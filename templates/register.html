@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block title %}Créer un Compte Foncier - Gestion Foncière{% endblock %}
+
+{% block content %}
+<div class="container py-3">
+    <div class="auth-sanctuary" style="max-width: 530px;">
+        <!-- En-tête -->
+        <div class="text-center mb-4">
+            <div class="brand-emblem mx-auto mb-3" style="width: 52px; height: 52px; font-size: 1.35rem;">
+                <span>G✦F</span>
+            </div>
+            <h1 class="h3 font-display fw-bold text-dark mb-1">Rejoindre le Registre</h1>
+            <p class="text-muted small">Accédez aux opportunités foncières et domaines vérifiés</p>
+        </div>
+
+        <!-- Formulaire -->
+        <form method="POST" id="registerForm">
+            <!-- Nom complet -->
+            <div class="mb-3">
+                <label for="nom" class="form-label small fw-bold text-dark mb-1">Nom complet ou Raison Sociale *</label>
+                <div class="auth-field-row">
+                    <i class="fa-regular fa-user" style="color: var(--color-gold);"></i>
+                    <input type="text" class="auth-field-control" id="nom" name="nom" 
+                           placeholder="Ex: Cheikh Ndiaye" required autofocus
+                           value="{{ request.form.get('nom', '') }}">
+                </div>
+            </div>
+
+            <!-- Email -->
+            <div class="mb-3">
+                <label for="email" class="form-label small fw-bold text-dark mb-1">Adresse Email *</label>
+                <div class="auth-field-row">
+                    <i class="fa-regular fa-envelope" style="color: var(--color-gold);"></i>
+                    <input type="email" class="auth-field-control" id="email" name="email" 
+                           placeholder="cheikh.ndiaye@exemple.sn" required
+                           value="{{ request.form.get('email', '') }}">
+                </div>
+            </div>
+
+            <!-- Téléphone / WhatsApp -->
+            <div class="mb-3">
+                <label for="telephone" class="form-label small fw-bold text-dark mb-1">Ligne Directe / WhatsApp</label>
+                <div class="auth-field-row">
+                    <i class="fa-brands fa-whatsapp text-success fs-5"></i>
+                    <input type="tel" class="auth-field-control" id="telephone" name="telephone" 
+                           placeholder="+221 77 123 45 67"
+                           value="{{ request.form.get('telephone', '') }}">
+                </div>
+                <div class="form-text small text-muted">Facilite la coordination immédiate pour les visites cadastrales.</div>
+            </div>
+
+            <!-- Choix du Profil -->
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-dark mb-1">Vocation de votre compte</label>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <input type="radio" class="btn-check" name="role" id="roleClient" value="client" checked autocomplete="off">
+                        <label class="btn w-100 p-2 text-start rounded-3 border" style="background: var(--color-surface-soft);" for="roleClient">
+                            <div class="fw-bold small text-dark"><i class="fa-solid fa-user me-1 text-primary"></i> Client / Investisseur</div>
+                            <div class="text-muted" style="font-size: 11px;">Acquérir ou louer un bien</div>
+                        </label>
+                    </div>
+                    <div class="col-6">
+                        <input type="radio" class="btn-check" name="role" id="roleCoop" value="cooperateur" autocomplete="off">
+                        <label class="btn w-100 p-2 text-start rounded-3 border" style="background: var(--color-surface-soft);" for="roleCoop">
+                            <div class="fw-bold small text-dark"><i class="fa-solid fa-briefcase me-1" style="color: var(--color-gold);"></i> Coopérateur Foncier</div>
+                            <div class="text-muted" style="font-size: 11px;">Déposer et gérer des biens</div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mot de passe -->
+            <div class="mb-3">
+                <label for="password" class="form-label small fw-bold text-dark mb-1">Mot de passe de sécurité *</label>
+                <div class="auth-field-row">
+                    <i class="fa-solid fa-lock" style="color: var(--color-gold);"></i>
+                    <input type="password" class="auth-field-control" id="password" name="password" 
+                           placeholder="Au moins 6 caractères" required minlength="6">
+                    <button type="button" class="btn btn-link text-muted p-0 border-0" id="togglePasswordBtn">
+                        <i class="fa-regular fa-eye" id="togglePasswordIcon"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Conditions d'utilisation -->
+            <div class="form-check mb-4">
+                <input class="form-check-input" type="checkbox" id="termsCheck" required checked>
+                <label class="form-check-label small text-muted" for="termsCheck">
+                    J'adhère aux principes de transparence foncière et aux règles d'usage de la plateforme.
+                </label>
+            </div>
+
+            <!-- Bouton Inscription -->
+            <button type="submit" class="btn-auth-master">
+                <span>Créer mon accès patrimonial</span>
+                <i class="fa-solid fa-check ms-2"></i>
+            </button>
+        </form>
+
+        <!-- Connexion -->
+        <div class="text-center pt-3 mt-4 border-top">
+            <p class="small text-muted mb-0">
+                Vous possédez déjà un compte ? 
+                <a href="{{ url_for('login') }}" class="fw-bold" style="color: var(--color-gold);">
+                    Identifiez-vous ici
+                </a>
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const toggleBtn = document.getElementById('togglePasswordBtn');
+    const pwdInput = document.getElementById('password');
+    const pwdIcon = document.getElementById('togglePasswordIcon');
+
+    if (toggleBtn && pwdInput) {
+        toggleBtn.addEventListener('click', function() {
+            const isPassword = pwdInput.type === 'password';
+            pwdInput.type = isPassword ? 'text' : 'password';
+            pwdIcon.className = isPassword ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
+        });
+    }
+});
+</script>
+{% endblock %}

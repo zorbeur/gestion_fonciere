@@ -1,0 +1,690 @@
+{% extends "base.html" %}
+
+{% block title %}Dossier Patrimonial : {{ bien.titre }} - Gestion Foncière{% endblock %}
+
+{% block content %}
+<div class="py-2">
+    <!-- Fil d'Ariane Minimaliste -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a href="{{ url_for('index') }}" class="text-muted text-decoration-none">Collection</a></li>
+            <li class="breadcrumb-item">
+                <a href="{{ url_for('index', statut=bien.statut) }}" class="text-muted text-decoration-none">
+                    {{ 'Acquisition' if bien.statut == 'vente' else 'Résidence' }}
+                </a>
+            </li>
+            <li class="breadcrumb-item">
+                <a href="{{ url_for('index', type_bien=bien.type_bien) }}" class="text-muted text-decoration-none">
+                    {{ bien.type_bien|capitalize }}
+                </a>
+            </li>
+            <li class="breadcrumb-item active text-truncate font-display fw-bold" style="max-width: 300px; color: var(--color-ink);" aria-current="page">
+                {{ bien.titre }}
+            </li>
+        </ol>
+    </nav>
+
+    <!-- En-tête Dossier Patrimonial -->
+    <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4 pb-4 border-bottom">
+        <div>
+            <!-- Sceaux & Badges Panafricains -->
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                {% if bien.statut == 'vente' %}
+                    <span class="badge rounded-pill px-3 py-2 fw-bold text-uppercase" style="background: var(--color-emerald-light); color: var(--color-emerald); font-size: 0.775rem; border: 1px solid rgba(11, 79, 68, 0.2);">
+                        ✦ Acquisition / Vente
+                    </span>
+                {% else %}
+                    <span class="badge rounded-pill px-3 py-2 fw-bold text-uppercase" style="background: var(--color-gold-light); color: var(--color-gold); font-size: 0.775rem; border: 1px solid var(--color-hairline-gold);">
+                        ❖ Résidence en Location
+                    </span>
+                {% endif %}
+
+                <!-- Hub Panafricain -->
+                <span class="badge bg-white text-dark border rounded-pill px-3 py-2 fw-bold" style="font-size: 0.775rem;">
+                    <i class="fa-solid fa-map-pin text-danger me-1"></i> {{ bien.ville or 'Dakar' }}, {{ bien.pays or 'Sénégal' }}
+                </span>
+
+                <!-- Régime Juridique -->
+                <span class="badge rounded-pill px-3 py-2 fw-bold" style="background: var(--color-gold-light); color: var(--color-gold); border: 1px solid var(--color-hairline-gold); font-size: 0.775rem;">
+                    <i class="fa-solid fa-scale-balanced me-1"></i> {{ bien.regime_label }} ({{ bien.regime_foncier }})
+                </span>
+
+                <!-- Indice de Vigilance Foncier -->
+                {% if bien.score_securite %}
+                    {% if bien.score_securite >= 95 %}
+                        <span class="badge badge-grade-aplus rounded-pill px-3 py-2" style="font-size: 0.775rem;">
+                            <i class="fa-solid fa-shield-check me-1"></i> Grade A+ (Score: {{ bien.score_securite }}/100)
+                        </span>
+                    {% elif bien.score_securite >= 88 %}
+                        <span class="badge badge-grade-a rounded-pill px-3 py-2" style="font-size: 0.775rem;">
+                            <i class="fa-solid fa-shield-check me-1"></i> Grade A (Score: {{ bien.score_securite }}/100)
+                        </span>
+                    {% elif bien.score_securite >= 80 %}
+                        <span class="badge badge-grade-b rounded-pill px-3 py-2" style="font-size: 0.775rem;">
+                            <i class="fa-solid fa-shield-halved me-1"></i> Grade B (Score: {{ bien.score_securite }}/100)
+                        </span>
+                    {% else %}
+                        <span class="badge badge-grade-c rounded-pill px-3 py-2" style="font-size: 0.775rem;">
+                            <i class="fa-solid fa-shield me-1"></i> Grade C (Score: {{ bien.score_securite }}/100)
+                        </span>
+                    {% endif %}
+                {% endif %}
+
+                {% if not bien.valide %}
+                    <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill px-3 py-2 fw-semibold" style="font-size: 0.775rem;">
+                        <i class="fa-solid fa-clock me-1"></i> En cours d'audit cadastral
+                    </span>
+                {% endif %}
+            </div>
+
+            <!-- Titre Grandeur Nature -->
+            <h1 class="h2 font-display fw-bold text-dark mb-2">{{ bien.titre }}</h1>
+            
+            <div class="text-muted small d-flex flex-wrap align-items-center gap-3">
+                <span><i class="fa-solid fa-fingerprint me-1" style="color: var(--color-gold);"></i> Titre Cadastral : <strong style="color: var(--color-ink);">{{ bien.numero_titre or ('#SN-' ~ bien.id) }}</strong></span>
+                <span>•</span>
+                <span><i class="fa-regular fa-calendar me-1"></i> Archivé le {{ bien.date_ajout.strftime('%d/%m/%Y') }}</span>
+                <span>•</span>
+                <span><i class="fa-solid fa-user-shield me-1" style="color: var(--color-gold);"></i> Propriétaire Mandataire : <strong>{{ bien.proprietaire.nom }}</strong></span>
+            </div>
+        </div>
+
+        <!-- Enveloppe de Prix (Dynamique avec Currency Engine) -->
+        <div class="text-md-end">
+            <div class="small text-muted mb-1 font-monospace">VALEUR DE TRANSACTION</div>
+            <div class="h2 font-display fw-bold text-dark mb-0 price-display-formatted" data-price-fcfa="{{ bien.prix }}" data-is-location="{{ 'true' if bien.statut == 'location' else 'false' }}">
+                {{ "{:,.0f}".format(bien.prix).replace(',', ' ') }} <span class="fs-6 fw-normal" style="color: var(--color-gold);">FCFA{% if bien.statut == 'location' %}/mois{% endif %}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Layout 2 Colonnes Dossier -->
+    <div class="row g-4">
+        <!-- COLONNE GAUCHE (8) : Galerie, Spécifications, Descriptif, Cadastre -->
+        <div class="col-lg-8">
+            <!-- Galerie Photographique & Visuelle -->
+            <div class="property-sheet-card p-0 overflow-hidden mb-4">
+                {% if bien.medias and bien.medias|length > 0 %}
+                <div id="propertyShowcaseCarousel" class="carousel slide" data-bs-ride="carousel">
+                    {% if bien.medias|length > 1 %}
+                    <div class="carousel-indicators">
+                        {% for media in bien.medias %}
+                        <button type="button" data-bs-target="#propertyShowcaseCarousel" data-bs-slide-to="{{ loop.index0 }}" class="{% if loop.first %}active{% endif %}"></button>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <div class="carousel-inner" style="height: 500px; background: var(--color-basalt);">
+                        {% for media in bien.medias %}
+                        <div class="carousel-item {% if loop.first %}active{% endif %} h-100">
+                            {% if media.type == 'image' %}
+                            <img src="{{ url_for('uploaded_file', filename=media.url) }}" class="d-block w-100 h-100" style="object-fit: cover;" alt="{{ bien.titre }}">
+                            {% else %}
+                            <video class="d-block w-100 h-100" style="object-fit: contain;" controls>
+                                <source src="{{ url_for('uploaded_file', filename=media.url) }}" type="video/mp4">
+                                Votre navigateur ne supporte pas la lecture de vidéo.
+                            </video>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    {% if bien.medias|length > 1 %}
+                    <button class="carousel-control-prev" type="button" data-bs-target="#propertyShowcaseCarousel" data-bs-slide="prev">
+                        <span class="carousel-control-prev-icon p-3 rounded-circle" style="background: rgba(14, 19, 24, 0.6);"></span>
+                    </button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#propertyShowcaseCarousel" data-bs-slide="next">
+                        <span class="carousel-control-next-icon p-3 rounded-circle" style="background: rgba(14, 19, 24, 0.6);"></span>
+                    </button>
+                    {% endif %}
+                </div>
+
+                <!-- Ruban des Miniatures -->
+                {% if bien.medias|length > 1 %}
+                <div class="p-3 bg-white border-top d-flex gap-2 overflow-auto">
+                    {% for media in bien.medias %}
+                    <div style="width: 85px; height: 60px; flex-shrink: 0; cursor: pointer; border-radius: 10px; overflow: hidden; border: 2px solid {% if loop.first %}var(--color-gold){% else %}#e2e8f0{% endif %};" 
+                         onclick="document.querySelector('#propertyShowcaseCarousel').querySelector('[data-bs-slide-to=\'{{ loop.index0 }}\']').click()">
+                        {% if media.type == 'image' %}
+                        <img src="{{ url_for('uploaded_file', filename=media.url) }}" class="w-100 h-100" style="object-fit: cover;" alt="Miniature">
+                        {% else %}
+                        <div class="w-100 h-100 bg-secondary d-flex align-items-center justify-content-center text-white small">
+                            <i class="fa-solid fa-play"></i>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% else %}
+                <div class="p-5 text-center" style="background: var(--color-surface-soft);">
+                    <img src="{{ url_for('static', filename='placeholder.png') }}" class="img-fluid rounded mb-3" style="max-height: 220px;" alt="Aucune image">
+                    <p class="text-muted small mb-0">Aucun visuel photographique archivé dans ce dossier.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Analyse & Spécifications Clés -->
+            <div class="property-sheet-card mb-4">
+                <h3 class="h5 font-display fw-bold text-dark mb-4 pb-2 border-bottom d-flex align-items-center gap-2">
+                    <i class="fa-solid fa-compass-drafting" style="color: var(--color-gold);"></i> Fiche Technique & Juridique du Domaine
+                </h3>
+                <div class="row g-3">
+                    <div class="col-sm-6 col-md-4">
+                        <div class="p-3 rounded-3 d-flex align-items-center gap-3 border" style="background: var(--color-surface-soft);">
+                            <div class="brand-emblem" style="width: 42px; height: 42px; font-size: 1.1rem;">
+                                <i class="fa-solid fa-house"></i>
+                            </div>
+                            <div>
+                                <div class="text-muted small">Affectation / Typologie</div>
+                                <div class="fw-bold text-dark">{{ bien.type_bien|capitalize }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md-4">
+                        <div class="p-3 rounded-3 d-flex align-items-center gap-3 border" style="background: var(--color-surface-soft);">
+                            <div class="brand-emblem" style="width: 42px; height: 42px; font-size: 1.1rem;">
+                                <i class="fa-solid fa-handshake"></i>
+                            </div>
+                            <div>
+                                <div class="text-muted small">Nature Transaction</div>
+                                <div class="fw-bold text-dark">{{ 'Vente notariée définitive' if bien.statut == 'vente' else 'Bail résidentiel' }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md-4">
+                        <div class="p-3 rounded-3 d-flex align-items-center gap-3 border" style="background: var(--color-surface-soft);">
+                            <div class="brand-emblem" style="width: 42px; height: 42px; font-size: 1.1rem; border-color: var(--color-gold);">
+                                <i class="fa-solid fa-scale-balanced" style="color: var(--color-gold);"></i>
+                            </div>
+                            <div>
+                                <div class="text-muted small">Régime Juridique</div>
+                                <div class="fw-bold text-dark">{{ bien.regime_label }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md-4">
+                        <div class="p-3 rounded-3 d-flex align-items-center gap-3 border" style="background: var(--color-surface-soft);">
+                            <div class="brand-emblem" style="width: 42px; height: 42px; font-size: 1.1rem; border-color: var(--color-emerald);">
+                                <i class="fa-solid fa-chart-area" style="color: var(--color-emerald);"></i>
+                            </div>
+                            <div>
+                                <div class="text-muted small">Superficie Cadastrée</div>
+                                <div class="fw-bold text-dark">{{ "{:,.0f}".format(bien.superficie).replace(',', ' ') }} m² <small class="text-muted fw-normal">({{ "{:,.0f}".format(bien.prix / (bien.superficie or 1)).replace(',', ' ') }} F/m²)</small></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md-4">
+                        <div class="p-3 rounded-3 d-flex align-items-center gap-3 border" style="background: var(--color-surface-soft);">
+                            <div class="brand-emblem" style="width: 42px; height: 42px; font-size: 1.1rem;">
+                                <i class="fa-solid fa-fingerprint"></i>
+                            </div>
+                            <div>
+                                <div class="text-muted small">N° Titre Foncier</div>
+                                <div class="fw-bold text-dark font-monospace" style="color: var(--color-gold);">{{ bien.numero_titre or ('#SN-' ~ bien.id) }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md-4">
+                        <div class="p-3 rounded-3 d-flex align-items-center gap-3 border" style="background: var(--color-surface-soft);">
+                            <div class="brand-emblem" style="width: 42px; height: 42px; font-size: 1.1rem;">
+                                <i class="fa-solid fa-earth-africa"></i>
+                            </div>
+                            <div>
+                                <div class="text-muted small">Hub Territorial</div>
+                                <div class="fw-bold text-dark">{{ bien.ville or 'Dakar' }}, {{ bien.pays or 'Sénégal' }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Passeport Foncier Sécurisé & Protocole Anti-Litige Panafricain -->
+            <div class="cadastral-passport-card mb-4">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
+                    <div>
+                        <div class="d-flex align-items-center gap-2">
+                            <h3 class="h5 font-display fw-bold text-dark mb-0">
+                                <i class="fa-solid fa-shield-halved" style="color: var(--color-gold);"></i> Passeport Foncier & Matrice Anti-Litige
+                            </h3>
+                            <span class="badge rounded-pill px-3 py-1 font-monospace" style="background: var(--color-emerald-light); color: var(--color-emerald); border: 1px solid rgba(11, 79, 68, 0.2);">
+                                <i class="fa-solid fa-check-double me-1"></i> Audit Quadruple Sécurité
+                            </span>
+                        </div>
+                        <p class="small text-muted mb-0 mt-1">Protocole d'authentification certifié pour éradiquer tout risque de double vente, d'empiètement ou de contestation coutumière.</p>
+                    </div>
+                    <div>
+                        {% if bien.score_securite %}
+                            {% if bien.score_securite >= 95 %}
+                                <span class="badge badge-grade-aplus rounded-pill px-3 py-2 fs-6">Grade A+ ({{ bien.score_securite }}/100)</span>
+                            {% elif bien.score_securite >= 88 %}
+                                <span class="badge badge-grade-a rounded-pill px-3 py-2 fs-6">Grade A ({{ bien.score_securite }}/100)</span>
+                            {% elif bien.score_securite >= 80 %}
+                                <span class="badge badge-grade-b rounded-pill px-3 py-2 fs-6">Grade B ({{ bien.score_securite }}/100)</span>
+                            {% else %}
+                                <span class="badge badge-grade-c rounded-pill px-3 py-2 fs-6">Grade C ({{ bien.score_securite }}/100)</span>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- 4 Piliers Inattaquables de Vérification -->
+                <div class="row g-3 mb-3">
+                    <!-- Pilier 1 : Conservation Foncière & Livre Foncier -->
+                    <div class="col-md-6">
+                        <div class="security-pillar-box verified">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="small fw-bold text-uppercase font-monospace" style="color: var(--color-emerald); font-size: 0.75rem;">
+                                    <i class="fa-solid fa-book-bookmark me-1"></i> Pilier 1 • Conservation Foncière
+                                </span>
+                                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 small">
+                                    <i class="fa-solid fa-check"></i> Conforme
+                                </span>
+                            </div>
+                            <div class="fw-bold text-dark mb-1">{{ bien.audit_notaire or 'Inscrit au Livre Foncier' }}</div>
+                            <div class="small text-muted">
+                                État des droits réels délivré par la Conservation. Absence d'hypothèque occulte, de prénotation judiciaire ou de privilège de tiers.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pilier 2 : Bornage Contradictoire Topographique -->
+                    <div class="col-md-6">
+                        <div class="security-pillar-box verified">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="small fw-bold text-uppercase font-monospace" style="color: #2563eb; font-size: 0.75rem;">
+                                    <i class="fa-solid fa-compass-drafting me-1"></i> Pilier 2 • Géomètre-Expert Agréé
+                                </span>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 small">
+                                    <i class="fa-solid fa-check"></i> Scellé
+                                </span>
+                            </div>
+                            <div class="fw-bold text-dark mb-1">{{ bien.verification_bornage or 'Bornes contradictoires scellées' }}</div>
+                            <div class="small text-muted">
+                                PV de bornage contradictoire signé avec les riverains limitrophes. Coordonnées géodésiques WGS84 vérifiées sans chevauchement.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pilier 3 : Notaire Instrumentaire & Séquestre -->
+                    <div class="col-md-6">
+                        <div class="security-pillar-box verified">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="small fw-bold text-uppercase font-monospace" style="color: var(--color-gold); font-size: 0.75rem;">
+                                    <i class="fa-solid fa-award me-1"></i> Pilier 3 • Chambre Notariale
+                                </span>
+                                <span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill px-2 py-1 small">
+                                    <i class="fa-solid fa-check"></i> Authentifié
+                                </span>
+                            </div>
+                            <div class="fw-bold text-dark mb-1">{{ bien.audit_geometre or 'Cabinet Notarial Agréé' }}</div>
+                            <div class="small text-muted">
+                                Vérification de la chaîne de propriété antérieure, traçabilité des mutations et encaissement sur compte séquestre notarié.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pilier 4 : Purge Coutumière & Non-Litige -->
+                    <div class="col-md-6">
+                        <div class="security-pillar-box verified">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="small fw-bold text-uppercase font-monospace" style="color: #059669; font-size: 0.75rem;">
+                                    <i class="fa-solid fa-scale-balanced me-1"></i> Pilier 4 • Inexistence de Litige
+                                </span>
+                                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 small">
+                                    <i class="fa-solid fa-check"></i> Garanti
+                                </span>
+                            </div>
+                            <div class="fw-bold text-dark mb-1">{{ bien.certificat_non_litige or 'Certificat de Non-Litige délivré' }}</div>
+                            <div class="small text-muted">
+                                Purge coutumière et successorale définitive. Zéro contentieux pendant devant les tribunaux territoriaux ou le parquet compétent.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bannière d'Engagement Juridique -->
+                <div class="p-3 rounded-3 d-flex align-items-center gap-3" style="background: var(--color-surface-soft); border: 1px solid var(--color-hairline);">
+                    <div class="brand-emblem" style="width: 38px; height: 38px; font-size: 1rem; flex-shrink: 0;">
+                        <i class="fa-solid fa-handshake-angle"></i>
+                    </div>
+                    <div class="small text-muted">
+                        <strong class="text-dark">Garantie Anti-Double Vente Actée :</strong> Chaque bien bénéficie d'un gel immédiat du dossier cadastral dès l'émission d'une offre d'achat formelle ou d'un compromis de vente notarié.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Simulateur Frais d'Acquisition & Droits Notariaux -->
+            <div class="property-sheet-card mb-4">
+                <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
+                    <h3 class="h5 font-display fw-bold text-dark mb-0">
+                        <i class="fa-solid fa-calculator" style="color: var(--color-gold);"></i> Transparence & Frais d'Acquisition Notariée
+                    </h3>
+                    <span class="badge bg-light text-muted border font-monospace">Barème OHADA & Impôts</span>
+                </div>
+                <p class="small text-muted mb-3">
+                    Estimation transparente des frais légaux de mutation et d'enregistrement foncier en vigueur en {{ bien.pays or 'Afrique de l\'Ouest' }}.
+                </p>
+
+                <div class="notary-simulator-box">
+                    <div class="row g-2 small mb-2 pb-2 border-bottom">
+                        <div class="col-7 text-muted">Prix d'acquisition net vendeur :</div>
+                        <div class="col-5 text-end fw-bold text-dark">{{ "{:,.0f}".format(bien.prix).replace(',', ' ') }} FCFA</div>
+                    </div>
+                    <div class="row g-2 small mb-2 pb-2 border-bottom">
+                        <div class="col-7 text-muted">Droits d'enregistrement & de mutation (5%) :</div>
+                        <div class="col-5 text-end font-monospace text-dark">{{ "{:,.0f}".format(bien.prix * 0.05).replace(',', ' ') }} FCFA</div>
+                    </div>
+                    <div class="row g-2 small mb-2 pb-2 border-bottom">
+                        <div class="col-7 text-muted">Publicité foncière & Conservation (1%) :</div>
+                        <div class="col-5 text-end font-monospace text-dark">{{ "{:,.0f}".format(bien.prix * 0.01).replace(',', ' ') }} FCFA</div>
+                    </div>
+                    <div class="row g-2 small mb-2 pb-2 border-bottom">
+                        <div class="col-7 text-muted">Émoluments notariés réglementés dégressifs (~1.5%) :</div>
+                        <div class="col-5 text-end font-monospace text-dark">{{ "{:,.0f}".format(bien.prix * 0.015).replace(',', ' ') }} FCFA</div>
+                    </div>
+                    <div class="row g-2 small pt-1 fw-bold">
+                        <div class="col-7 text-dark fs-6 font-display">Budget global d'acquisition estimé :</div>
+                        <div class="col-5 text-end fs-6 font-display" style="color: var(--color-gold);">{{ "{:,.0f}".format(bien.prix * 1.075).replace(',', ' ') }} FCFA</div>
+                    </div>
+                </div>
+                <div class="text-muted small mt-2 fst-italic" style="font-size: 0.775rem;">
+                    * Hors frais de timbre, réquisition cadastrale complémentaire et honoraires d'intermédiation éventuels.
+                </div>
+            </div>
+
+            <!-- Descriptif Textuel Éditorial -->
+            <div class="property-sheet-card">
+                <h3 class="h5 font-display fw-bold text-dark mb-4 pb-2 border-bottom d-flex align-items-center gap-2">
+                    <i class="fa-solid fa-feather-pointed" style="color: var(--color-gold);"></i> Descriptif Détaillé du Domaine
+                </h3>
+                <div class="text-secondary" style="font-size: 1.025rem; line-height: 1.85; white-space: pre-line;">
+                    {{ bien.description }}
+                </div>
+            </div>
+
+            <!-- Cartographie & Coordonnées GPS -->
+            <div class="property-sheet-card">
+                <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
+                    <h3 class="h5 font-display fw-bold text-dark mb-0">
+                        <i class="fa-solid fa-map-location-dot me-2" style="color: var(--color-gold);"></i> Relevé Topographique & Géolocalisation
+                    </h3>
+                    <span class="badge rounded-pill px-3 py-1 font-monospace" style="background: var(--color-surface-soft); color: var(--color-ink);">
+                        GPS: {{ bien.latitude|round(4) }}, {{ bien.longitude|round(4) }}
+                    </span>
+                </div>
+                <div id="map" style="height: 380px; border-radius: 16px; border: 1px solid var(--color-hairline);"></div>
+            </div>
+
+            <!-- Panneau d'Administration / Propriétaire -->
+            {% if current_user.is_authenticated and (current_user.is_admin or (current_user.is_cooperateur and bien.user_id == current_user.id)) %}
+            <div class="property-sheet-card" style="background: var(--color-surface-soft); border-left: 4px solid var(--color-gold);">
+                <h4 class="h6 font-display fw-bold text-dark mb-3"><i class="fa-solid fa-sliders me-2" style="color: var(--color-gold);"></i> Gestion Administrative du Dossier</h4>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    {% if current_user.is_cooperateur and bien.user_id == current_user.id %}
+                    <a href="{{ url_for('modifier_bien', id=bien.id) }}" class="btn btn-sm rounded-pill px-3 fw-bold btn-outline-secondary">
+                        <i class="fa-solid fa-pen-nib me-1"></i> Modifier le dossier
+                    </a>
+                    {% endif %}
+
+                    {% if current_user.is_admin %}
+                    <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold" style="background: var(--color-basalt); color: var(--color-gold); border: 1px solid var(--color-gold);" id="btnToggleCertifie" onclick="toggleCertification({{ bien.id }})">
+                        <i class="fa-solid fa-award me-1"></i> 
+                        <span id="certifieText">{% if bien.titre_certifie %}Retirer la certification{% else %}Certifier le Titre Foncier{% endif %}</span>
+                    </button>
+
+                    {% if not bien.valide %}
+                    <form method="POST" action="{{ url_for('valider_bien', id=bien.id) }}" class="d-inline">
+                        <button type="submit" class="btn btn-sm btn-success rounded-pill px-3 fw-bold">
+                            <i class="fa-solid fa-check me-1"></i> Valider et Mettre en Ligne
+                        </button>
+                    </form>
+                    {% endif %}
+                    {% endif %}
+
+                    {% if current_user.is_cooperateur and bien.user_id == current_user.id %}
+                    <form method="POST" action="{{ url_for('supprimer_bien', id=bien.id) }}" class="d-inline" onsubmit="return confirm('Confirmez-vous le retrait définitif de ce bien du registre ?');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold">
+                            <i class="fa-solid fa-trash me-1"></i> Supprimer
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+
+                {% if current_user.is_cooperateur and bien.user_id == current_user.id %}
+                <div class="border-top pt-3 mt-2">
+                    <div class="small fw-semibold text-muted mb-2">Ajout d'une pièce jointe (compression et optimisation WebP automatique) :</div>
+                    <form action="{{ url_for('ajouter_media', bien_id=bien.id) }}" method="POST" enctype="multipart/form-data" class="d-flex gap-2">
+                        <input type="file" class="form-control form-control-sm rounded-pill" name="media" accept="image/*,video/*" required>
+                        <button type="submit" class="btn btn-sm rounded-pill px-3 font-display fw-bold" style="background: var(--color-basalt); color: #ffffff;">
+                            <i class="fa-solid fa-cloud-arrow-up me-1"></i> Téléverser
+                        </button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- COLONNE DROITE (4) : Sticky Action Pod -->
+        <div class="col-lg-4">
+            <div class="sticky-action-pod">
+                <!-- Devise Switcher & En-tête Financier -->
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-muted small fw-bold font-monospace text-uppercase">Proposition Financière</span>
+                    <div class="currency-toggle-pill" title="Convertir la devise">
+                        <button type="button" class="currency-btn active" data-curr="FCFA" onclick="setGlobalCurrency('FCFA')">FCFA</button>
+                        <button type="button" class="currency-btn" data-curr="EUR" onclick="setGlobalCurrency('EUR')">EUR</button>
+                        <button type="button" class="currency-btn" data-curr="USD" onclick="setGlobalCurrency('USD')">USD</button>
+                    </div>
+                </div>
+
+                <!-- Prix de Transaction (Dynamique avec support multi-devises) -->
+                <div class="mb-3">
+                    <div class="h2 font-display fw-bold text-dark mt-1 mb-0 price-display-formatted" data-price-fcfa="{{ bien.prix }}" data-is-location="{{ 'true' if bien.statut == 'location' else 'false' }}">
+                        {{ "{:,.0f}".format(bien.prix).replace(',', ' ') }} <span class="fs-6 fw-normal" style="color: var(--color-gold);">FCFA{% if bien.statut == 'location' %}/mois{% endif %}</span>
+                    </div>
+                    <div class="small text-muted mt-1 font-monospace">
+                        <i class="fa-solid fa-scale-balanced me-1 text-warning"></i> {{ bien.regime_label }} • Réf: <strong>{{ bien.numero_titre or ('#SN-' ~ bien.id) }}</strong>
+                    </div>
+                </div>
+
+                <!-- Normalisation WhatsApp -->
+                {% set raw_phone = bien.proprietaire.telephone if bien.proprietaire and bien.proprietaire.telephone else default_whatsapp %}
+                {% set clean_phone = raw_phone|replace(' ', '')|replace('-', '')|replace('.', '')|replace('+', '') %}
+                {% if not clean_phone.startswith('221') and clean_phone|length == 9 %}
+                    {% set clean_phone = '221' ~ clean_phone %}
+                {% endif %}
+
+                <!-- Actions de Conciergerie Directe -->
+                <div class="d-grid gap-2 mb-4">
+                    <!-- 1. Bouton WhatsApp Émeraude Prestige -->
+                    <a href="https://wa.me/{{ clean_phone }}?text=Bonjour,%20je%20souhaite%20consulter%20le%20dossier%20complet%20du%20bien%20%22{{ bien.titre|urlencode }}%22%20(R%C3%A9f%20%23{{ bien.id }})%20sur%20Gestion%20Fonci%C3%A8re%20Afrique." 
+                       target="_blank" 
+                       class="btn-whatsapp-luxury" 
+                       title="Ouvrir un échange direct sur WhatsApp">
+                        <i class="fa-brands fa-whatsapp fs-4"></i> Échanger sur WhatsApp
+                    </a>
+
+                    <!-- 2. Programmer une Visite Privée -->
+                    <button type="button" class="btn-schedule-visit" data-bs-toggle="modal" data-bs-target="#modalVisite">
+                        <i class="fa-regular fa-calendar-check"></i> Réserver une Visite Privée
+                    </button>
+
+                    <!-- 3. Ajouter à la Sélection (Wishlist) -->
+                    <button type="button" 
+                            class="btn btn-outline-secondary py-2 fw-bold rounded-3 d-flex align-items-center justify-content-center gap-2 {% if is_favori %}text-danger border-danger{% endif %}" 
+                            id="btnDetailFav"
+                            onclick="toggleDetailFavorite({{ bien.id }}, this)">
+                        <i class="{% if is_favori %}fa-solid text-danger{% else %}fa-regular{% endif %} fa-heart"></i>
+                        <span id="favText">{% if is_favori %}Dans votre sélection{% else %}Ajouter à ma sélection{% endif %}</span>
+                    </button>
+                </div>
+
+                <hr class="my-4 text-muted opacity-25">
+
+                <!-- Fiche de l'Annonceur / Mandataire -->
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="brand-emblem" style="width: 48px; height: 48px; font-size: 1.25rem;">
+                        <i class="fa-solid fa-user-tie"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold font-display text-dark fs-6">{{ bien.proprietaire.nom }}</div>
+                        <div class="small text-muted">
+                            <i class="fa-solid fa-award me-1" style="color: var(--color-gold);"></i>
+                            {{ 'Coopérative Foncier Partenaire' if bien.proprietaire.role == 'cooperateur' else 'Propriétaire Déclarant' }}
+                        </div>
+                    </div>
+                </div>
+
+                {% if bien.proprietaire.telephone %}
+                <div class="p-3 rounded-3 small text-muted d-flex align-items-center gap-2 mb-3 border" style="background: var(--color-surface-soft);">
+                    <i class="fa-solid fa-phone" style="color: var(--color-gold);"></i>
+                    <span>Contact Direct : <strong class="text-dark">{{ bien.proprietaire.telephone }}</strong></span>
+                </div>
+                {% endif %}
+
+                <!-- Sceau de Confiance Foncière Panafricaine -->
+                <div class="p-3 rounded-3 border small text-muted mt-3" style="background: var(--color-gold-light); border-color: var(--color-hairline-gold) !important;">
+                    <div class="fw-bold text-dark mb-1 d-flex align-items-center gap-2">
+                        <i class="fa-solid fa-shield-check" style="color: var(--color-gold); font-size: 1.1rem;"></i>
+                        <span>Garantie de Sécurité Juridique Panafricaine</span>
+                    </div>
+                    Cet acte bénéficie d'un contrôle de traçabilité cadastrale et d'un protocole d'authentification notariée rigoureux sous le ressort de la juridiction compétente ({{ bien.ville or 'Dakar' }}, {{ bien.pays or 'Sénégal' }}).
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL VISITE PRIVÉE -->
+<div class="modal fade" id="modalVisite" tabindex="-1" aria-labelledby="modalVisiteLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-0 py-3 text-white" style="background: var(--color-basalt);">
+                <h5 class="modal-title font-display fw-bold" id="modalVisiteLabel">
+                    <i class="fa-regular fa-calendar-check me-2" style="color: var(--color-gold);"></i> Demande de Visite Privée
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+            <form action="{{ url_for('planifier_visite', bien_id=bien.id) }}" method="POST">
+                <div class="modal-body p-4">
+                    <div class="p-3 rounded-3 mb-3 small border" style="background: var(--color-surface-soft);">
+                        <div class="fw-bold text-dark">{{ bien.titre }}</div>
+                        <div class="text-muted">Réf: #{{ bien.id }} • {{ "{:,.0f}".format(bien.prix).replace(',', ' ') }} FCFA</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="nom" class="form-label small fw-bold text-dark">Votre identité complète *</label>
+                        <input type="text" class="form-control rounded-3" id="nom" name="nom" required 
+                               value="{% if current_user.is_authenticated %}{{ current_user.nom }}{% endif %}" placeholder="Ex: Moussa Diop">
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label for="email" class="form-label small fw-bold text-dark">Adresse Email *</label>
+                            <input type="email" class="form-control rounded-3" id="email" name="email" required 
+                                   value="{% if current_user.is_authenticated %}{{ current_user.email }}{% endif %}" placeholder="moussa@exemple.com">
+                        </div>
+                        <div class="col-6">
+                            <label for="telephone" class="form-label small fw-bold text-dark">Téléphone / WhatsApp *</label>
+                            <input type="tel" class="form-control rounded-3" id="telephone" name="telephone" required 
+                                   value="{% if current_user.is_authenticated and current_user.telephone %}{{ current_user.telephone }}{% endif %}" placeholder="+221 77 000 00 00">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="date_visite" class="form-label small fw-bold text-dark">Créneau de visite souhaité *</label>
+                        <input type="datetime-local" class="form-control rounded-3" id="date_visite" name="date_visite" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="message" class="form-label small fw-bold text-dark">Notes ou requêtes pour l'expert foncier</label>
+                        <textarea class="form-control rounded-3" id="message" name="message" rows="3" placeholder="Disponibilités particulières, vérification de bornes, etc..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 py-3" style="background: var(--color-surface-soft);">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3 fw-bold" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn rounded-pill px-4 font-display fw-bold" style="background: var(--color-basalt); color: var(--color-gold);">
+                        <i class="fa-solid fa-paper-plane me-1"></i> Confirmer la réservation
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const lat = {{ bien.latitude }};
+    const lng = {{ bien.longitude }};
+    if (document.getElementById('map') && !isNaN(lat) && !isNaN(lng)) {
+        const map = L.map('map').setView([lat, lng], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        const marker = L.marker([lat, lng]).addTo(map);
+        marker.bindPopup("<strong>{{ bien.titre }}</strong><br>{{ '{:,.0f}'.format(bien.prix) }} FCFA").openPopup();
+    }
+});
+
+function toggleDetailFavorite(bienId, btnElem) {
+    fetch('/api/favori/' + bienId, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+    })
+    .then(r => {
+        if (r.status === 401) {
+            window.location.href = "{{ url_for('login') }}";
+            return null;
+        }
+        return r.json();
+    })
+    .then(data => {
+        if (data && data.success) {
+            const navBadge = document.getElementById('navFavorisCount');
+            if (navBadge) navBadge.textContent = data.count;
+
+            const icon = btnElem.querySelector('i');
+            const text = document.getElementById('favText');
+
+            if (data.is_favori) {
+                btnElem.classList.add('text-danger', 'border-danger');
+                if (icon) {
+                    icon.classList.remove('fa-regular');
+                    icon.classList.add('fa-solid', 'text-danger');
+                }
+                if (text) text.textContent = "Dans votre sélection";
+            } else {
+                btnElem.classList.remove('text-danger', 'border-danger');
+                if (icon) {
+                    icon.classList.remove('fa-solid', 'text-danger');
+                    icon.classList.add('fa-regular');
+                }
+                if (text) text.textContent = "Ajouter à ma sélection";
+            }
+        }
+    })
+    .catch(e => console.error(e));
+}
+
+function toggleCertification(bienId) {
+    fetch('/api/certifier_bien/' + bienId, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data && data.success) {
+            window.location.reload();
+        }
+    })
+    .catch(e => console.error(e));
+}
+</script>
+{% endblock %}

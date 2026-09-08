@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block title %}Connexion Sécurisée - Gestion Foncière{% endblock %}
+
+{% block content %}
+<div class="container py-3">
+    <div class="auth-sanctuary">
+        <!-- Monogramme & Titre -->
+        <div class="text-center mb-4">
+            <div class="brand-emblem mx-auto mb-3" style="width: 52px; height: 52px; font-size: 1.35rem;">
+                <span>G✦F</span>
+            </div>
+            <h1 class="h3 font-display fw-bold text-dark mb-1">Espace Patrimonial</h1>
+            <p class="text-muted small">Accédez à votre sélection privée et gestion foncière</p>
+        </div>
+
+        <!-- Formulaire -->
+        <form method="POST" id="loginForm">
+            <!-- Email -->
+            <div class="mb-3">
+                <label for="email" class="form-label small fw-bold text-dark mb-1">Identifiant Email</label>
+                <div class="auth-field-row">
+                    <i class="fa-regular fa-envelope" style="color: var(--color-gold);"></i>
+                    <input type="email" class="auth-field-control" id="email" name="email" 
+                           placeholder="nom@exemple.sn" required autofocus>
+                </div>
+            </div>
+
+            <!-- Mot de passe -->
+            <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label for="password" class="form-label small fw-bold text-dark mb-0">Mot de passe</label>
+                    <a href="#" class="small text-muted text-decoration-none" onclick="alert('Veuillez joindre la conciergerie à conciergerie@gestionfonciere.sn pour une réinitialisation de sécurité.'); return false;">
+                        Code oublié ?
+                    </a>
+                </div>
+                <div class="auth-field-row">
+                    <i class="fa-solid fa-lock" style="color: var(--color-gold);"></i>
+                    <input type="password" class="auth-field-control" id="password" name="password" 
+                           placeholder="••••••••" required>
+                    <button type="button" class="btn btn-link text-muted p-0 border-0" id="togglePasswordBtn">
+                        <i class="fa-regular fa-eye" id="togglePasswordIcon"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mémorisation -->
+            <div class="form-check mb-4">
+                <input class="form-check-input" type="checkbox" id="rememberMe" checked>
+                <label class="form-check-label small text-muted" for="rememberMe">
+                    Maintenir la session sécurisée active
+                </label>
+            </div>
+
+            <!-- Bouton Authentification -->
+            <button type="submit" class="btn-auth-master">
+                <span>Accéder à mon espace</span>
+                <i class="fa-solid fa-arrow-right-long ms-2"></i>
+            </button>
+        </form>
+
+        <!-- Inscription -->
+        <div class="text-center pt-3 mt-4 border-top">
+            <p class="small text-muted mb-0">
+                Vous ne disposez pas d'accès ? 
+                <a href="{{ url_for('register') }}" class="fw-bold" style="color: var(--color-gold);">
+                    Ouvrir un compte foncier
+                </a>
+            </p>
+        </div>
+
+        <!-- Accès Démo 1 Clic -->
+        <div class="mt-4 p-3 rounded-3 border" style="background: var(--color-surface-soft); border-color: var(--color-hairline-gold) !important;">
+            <div class="small fw-bold text-dark mb-2 d-flex align-items-center gap-2">
+                <i class="fa-solid fa-bolt" style="color: var(--color-gold);"></i> Remplissage Test Rapide (1 clic) :
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-xs rounded-pill py-1 px-2 border" style="background: #ffffff; font-size: 0.775rem;" onclick="fillCredentials('admin@example.com', 'Passer123')">
+                    <span class="badge bg-danger rounded-pill me-1">Admin</span> admin@example.com
+                </button>
+                <button type="button" class="btn btn-xs rounded-pill py-1 px-2 border" style="background: #ffffff; font-size: 0.775rem;" onclick="fillCredentials('cooperateur@gmail.com', 'Passer123')">
+                    <span class="badge rounded-pill me-1" style="background: var(--color-gold); color: #ffffff;">Coop</span> cooperateur@gmail.com
+                </button>
+                <button type="button" class="btn btn-xs rounded-pill py-1 px-2 border" style="background: #ffffff; font-size: 0.775rem;" onclick="fillCredentials('dieynaba.coly695@gmail.com', 'Passer123')">
+                    <span class="badge bg-secondary rounded-pill me-1">Client</span> dieynaba.coly695@gmail.com
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const toggleBtn = document.getElementById('togglePasswordBtn');
+    const pwdInput = document.getElementById('password');
+    const pwdIcon = document.getElementById('togglePasswordIcon');
+
+    if (toggleBtn && pwdInput) {
+        toggleBtn.addEventListener('click', function() {
+            const isPassword = pwdInput.type === 'password';
+            pwdInput.type = isPassword ? 'text' : 'password';
+            pwdIcon.className = isPassword ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
+        });
+    }
+});
+
+function fillCredentials(email, pwd) {
+    document.getElementById('email').value = email;
+    document.getElementById('password').value = pwd;
+}
+</script>
+{% endblock %}
