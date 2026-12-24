@@ -15,11 +15,17 @@ TYPES_BIEN = {'terrain': 'Terrain', 'maison': 'Villa / Maison', 'appartement': '
 STATUTS = {'vente': 'À vendre', 'location': 'À louer'}
 ROLES = {'client': 'Client / Investisseur', 'cooperateur': 'Coopérateur Foncier', 'admin': 'Administrateur'}
 # Pays ouverts au dépôt. Tout pays de data/afrique_ouest.geojson peut être ajouté ici.
-PAYS = {'Sénégal': '🇸🇳', "Côte d'Ivoire": '🇨🇮', 'Bénin': '🇧🇯', 'Togo': '🇹🇬'}
+PAYS = {
+    'Sénégal': '🇸🇳', "Côte d'Ivoire": '🇨🇮', 'Bénin': '🇧🇯', 'Togo': '🇹🇬',
+    'Ghana': '🇬🇭', 'Burkina Faso': '🇧🇫', 'Mali': '🇲🇱', 'Guinée': '🇬🇳',
+}
+# Droit d'inspiration anglaise : le barème « notaire et droits de mutation » de la fiche ne s'y applique pas
+PAYS_SANS_ESTIMATION = {'Ghana'}
 REGIMES = {
     'titre_foncier': 'Titre Foncier (TF)',
     'acd': 'Arrêté de Concession Définitive (ACD)',
     'cpf': 'Certificat de Propriété Foncière (CPF)',
+    'land_title': 'Land Title Certificate (Ghana)',
     'bail': "Bail Emphytéotique de l'État",
     'coutumier_purge': 'Droit Coutumier Approuvé & Purgé',
 }
@@ -27,7 +33,7 @@ REGIMES = {
 ANCIENS_REGIMES = {'upid': 'UPID / Freehold (Rwanda)'}
 
 REGIMES_COURTS = {
-    'titre_foncier': 'Titre foncier', 'acd': 'ACD', 'cpf': 'CPF',
+    'titre_foncier': 'Titre foncier', 'acd': 'ACD', 'cpf': 'CPF', 'land_title': 'Land Title',
     'bail': 'Bail emphytéotique', 'coutumier_purge': 'Droit coutumier',
 }
 
@@ -63,7 +69,7 @@ def normaliser_numero(numero):
     texte = re.sub(r'\b(?:no?|num|numero)\b[\s.:]*(?=\d)|\b(?:no|n)(?=\d)', '', ''.join(
         c for c in texte if not unicodedata.combining(c)))
     texte = ''.join(c for c in texte if c.isalnum())
-    texte = re.sub('^(?:titrefoncier|tf|acd|cpf|upid)(?=.*[0-9])', '', texte)[:100]
+    texte = re.sub('^(?:titrefoncier|landtitle(?:certificate)?|tf|acd|cpf|upid)(?=.*[0-9])', '', texte)[:100]
     return texte if any(c.isdigit() for c in texte) else None
 
 
@@ -155,6 +161,10 @@ class Bien(db.Model):
     @property
     def prix_formatted(self):
         return f"{self.prix:,.0f} FCFA"
+
+    @property
+    def frais_estimables(self):
+        return self.pays not in PAYS_SANS_ESTIMATION
 
     @property
     def regime_label(self):

@@ -8,12 +8,16 @@
 
 ## 🏛️ Vue d'ensemble
 
-**Gestion Foncière Afrique de l'Ouest** est une plateforme web immobilière et cadastrale. Le dépôt de biens est ouvert dans quatre pays :
+**Gestion Foncière Afrique de l'Ouest** est une plateforme web immobilière et cadastrale. Le dépôt de biens est ouvert dans huit pays :
 
 * 🇸🇳 **Sénégal** : Titre Foncier (TF) et baux d'État (Dakar, Diamniadio, Saly)
 * 🇨🇮 **Côte d'Ivoire** : Arrêté de Concession Définitive (ACD) (Abidjan, Assinie)
 * 🇧🇯 **Bénin** : Certificat de Propriété Foncière (CPF) (Cotonou, Calavi, Ouidah)
 * 🇹🇬 **Togo** : Titre Foncier (TF) et droits coutumiers purgés (Lomé, Aného)
+* 🇬🇭 **Ghana** : Land Title Certificate ; pas d'estimation des frais, le barème de la fiche ne s'y applique pas
+* 🇧🇫 **Burkina Faso**, 🇲🇱 **Mali**, 🇬🇳 **Guinée** : Titre Foncier (TF)
+
+Tous les prix se saisissent en FCFA, y compris au Ghana (cedi) et en Guinée (franc guinéen).
 
 ### Zone couverte
 

@@ -139,7 +139,7 @@
             </section>
             {% endif %}
 
-            {% if bien.statut == 'vente' %}
+            {% if bien.statut == 'vente' and bien.frais_estimables %}
             <section class="panel">
                 <h2 class="mb-1">Budget d'acquisition</h2>
                 <p class="text-muted mb-3">Estimation indicative. Les taux varient selon le pays : faites confirmer le montant par un notaire.</p>
