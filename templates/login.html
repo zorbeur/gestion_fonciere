@@ -16,6 +16,7 @@
 
         <!-- Formulaire -->
         <form method="POST" id="loginForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <!-- Email -->
             <div class="mb-3">
                 <label for="email" class="form-label small fw-bold text-dark mb-1">Identifiant Email</label>
@@ -30,7 +31,7 @@
             <div class="mb-3">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <label for="password" class="form-label small fw-bold text-dark mb-0">Mot de passe</label>
-                    <a href="#" class="small text-muted text-decoration-none" onclick="alert('Veuillez joindre la conciergerie à conciergerie@gestionfonciere.sn pour une réinitialisation de sécurité.'); return false;">
+                    <a href="#" class="small text-muted text-decoration-none" onclick="alert('Veuillez joindre la conciergerie à conciergerie@gestionfonciere.africa pour une réinitialisation de sécurité.'); return false;">
                         Code oublié ?
                     </a>
                 </div>
@@ -46,7 +47,7 @@
 
             <!-- Mémorisation -->
             <div class="form-check mb-4">
-                <input class="form-check-input" type="checkbox" id="rememberMe" checked>
+                <input class="form-check-input" type="checkbox" id="rememberMe" name="remember" value="1">
                 <label class="form-check-label small text-muted" for="rememberMe">
                     Maintenir la session sécurisée active
                 </label>
@@ -69,6 +70,7 @@
             </p>
         </div>
 
+        {% if demo_mode %}
         <!-- Accès Démo 1 Clic -->
         <div class="mt-4 p-3 rounded-3 border" style="background: var(--color-surface-soft); border-color: var(--color-hairline-gold) !important;">
             <div class="small fw-bold text-dark mb-2 d-flex align-items-center gap-2">
@@ -78,14 +80,15 @@
                 <button type="button" class="btn btn-xs rounded-pill py-1 px-2 border" style="background: #ffffff; font-size: 0.775rem;" onclick="fillCredentials('admin@example.com', 'Passer123')">
                     <span class="badge bg-danger rounded-pill me-1">Admin</span> admin@example.com
                 </button>
-                <button type="button" class="btn btn-xs rounded-pill py-1 px-2 border" style="background: #ffffff; font-size: 0.775rem;" onclick="fillCredentials('cooperateur@gmail.com', 'Passer123')">
-                    <span class="badge rounded-pill me-1" style="background: var(--color-gold); color: #ffffff;">Coop</span> cooperateur@gmail.com
+                <button type="button" class="btn btn-xs rounded-pill py-1 px-2 border" style="background: #ffffff; font-size: 0.775rem;" onclick="fillCredentials('cooperateur@example.com', 'Passer123')">
+                    <span class="badge rounded-pill me-1" style="background: var(--color-gold); color: #ffffff;">Coop</span> cooperateur@example.com
                 </button>
-                <button type="button" class="btn btn-xs rounded-pill py-1 px-2 border" style="background: #ffffff; font-size: 0.775rem;" onclick="fillCredentials('dieynaba.coly695@gmail.com', 'Passer123')">
-                    <span class="badge bg-secondary rounded-pill me-1">Client</span> dieynaba.coly695@gmail.com
+                <button type="button" class="btn btn-xs rounded-pill py-1 px-2 border" style="background: #ffffff; font-size: 0.775rem;" onclick="fillCredentials('client@example.com', 'Passer123')">
+                    <span class="badge bg-secondary rounded-pill me-1">Client</span> client@example.com
                 </button>
             </div>
         </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

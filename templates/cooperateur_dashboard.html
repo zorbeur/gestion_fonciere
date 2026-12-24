@@ -137,7 +137,7 @@
                                     <video src="{{ url_for('uploaded_file', filename=m.url) }}" class="estate-photo"></video>
                                 {% endif %}
                             {% else %}
-                                <img src="{{ url_for('static', filename='placeholder.png') }}" class="estate-photo" alt="Pas d'image">
+                                <img src="{{ url_for('static', filename='placeholder.svg') }}" class="estate-photo" alt="Pas d'image">
                             {% endif %}
                         </div>
 
@@ -179,6 +179,7 @@
                                     </a>
                                 </div>
                                 <form method="POST" action="{{ url_for('supprimer_bien', id=bien.id) }}" class="d-inline" onsubmit="return confirm('Confirmez-vous le retrait de cette annonce ?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-1" title="Supprimer">
                                         <i class="fa-solid fa-trash"></i>
                                     </button>
@@ -303,7 +304,7 @@
 {% block extra_js %}
 <script>
 function updateStatutVisite(demandeId, nouveauStatut) {
-    fetch('/api/demande_visite/' + demandeId + '/statut', {
+    apiFetch('/api/demande_visite/' + demandeId + '/statut', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ statut: nouveauStatut })

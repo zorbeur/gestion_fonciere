@@ -1,17 +1,38 @@
 # models.py
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
-from datetime import datetime
+from datetime import datetime, timezone
 from werkzeug.security import generate_password_hash, check_password_hash
-import os
 
 db = SQLAlchemy()
+
+TYPES_BIEN = {'terrain': 'Terrain', 'maison': 'Villa / Maison', 'appartement': 'Appartement'}
+STATUTS = {'vente': 'À vendre', 'location': 'À louer'}
+ROLES = {'client': 'Client / Investisseur', 'cooperateur': 'Coopérateur Foncier', 'admin': 'Administrateur'}
+PAYS = {
+    'Sénégal': '🇸🇳', "Côte d'Ivoire": '🇨🇮', 'Cameroun': '🇨🇲',
+    'Bénin': '🇧🇯', 'Rwanda': '🇷🇼', 'Togo': '🇹🇬',
+}
+REGIMES = {
+    'titre_foncier': 'Titre Foncier (TF)',
+    'acd': 'Arrêté de Concession Définitive (ACD)',
+    'cpf': 'Certificat de Propriété Foncière (CPF)',
+    'upid': 'UPID / Freehold (Rwanda)',
+    'bail': "Bail Emphytéotique de l'État",
+    'coutumier_purge': 'Droit Coutumier Approuvé & Purgé',
+}
+
+
+def utcnow():
+    """UTC naïf : MySQL DATETIME ne stocke pas de fuseau."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
 
 class Media(db.Model):
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     type = db.Column(db.String(10), nullable=False)  # 'image' ou 'video'
     url = db.Column(db.String(255), nullable=False)
-    date_ajout = db.Column(db.DateTime, default=datetime.utcnow)
+    date_ajout = db.Column(db.DateTime, default=utcnow)
     bien_id = db.Column(db.Integer, db.ForeignKey('bien.id', ondelete='CASCADE'), nullable=False)
 
     def __repr__(self):
@@ -25,7 +46,7 @@ class Utilisateur(db.Model, UserMixin):
     telephone = db.Column(db.String(30), nullable=True)
     mot_de_passe = db.Column(db.String(512), nullable=False)
     role = db.Column(db.String(50), nullable=False, default='client')
-    date_inscription = db.Column(db.DateTime, default=datetime.utcnow)
+    date_inscription = db.Column(db.DateTime, default=utcnow)
     biens = db.relationship('Bien', backref='proprietaire', lazy=True, cascade='all, delete-orphan')
 
     def __repr__(self):
@@ -54,23 +75,24 @@ class Bien(db.Model):
     description = db.Column(db.Text, nullable=False)
     type_bien = db.Column(db.String(50), nullable=False)
     statut = db.Column(db.String(50), nullable=False)
-    prix = db.Column(db.Float, nullable=False)
-    latitude = db.Column(db.Float, nullable=False)
-    longitude = db.Column(db.Float, nullable=False)
+    prix = db.Column(db.Double, nullable=False)
+    latitude = db.Column(db.Double, nullable=False)
+    longitude = db.Column(db.Double, nullable=False)
     valide = db.Column(db.Boolean, default=False)
     titre_certifie = db.Column(db.Boolean, default=False)
     pays = db.Column(db.String(100), default='Sénégal')
     ville = db.Column(db.String(100), default='Dakar')
-    regime_foncier = db.Column(db.String(50), default='titre_foncier')  # 'titre_foncier', 'acd', 'cpf', 'bail', 'coutumier_purge'
-    superficie = db.Column(db.Float, default=500.0)
-    numero_titre = db.Column(db.String(100), default='TF-10482/DK')
-    score_securite = db.Column(db.Integer, default=95)
-    audit_notaire = db.Column(db.String(150), default='Étude Notariale Agréée')
-    audit_geometre = db.Column(db.String(150), default='Cabinet Géomètre-Expert Agréé')
-    verification_bornage = db.Column(db.Boolean, default=True)
-    certificat_non_litige = db.Column(db.Boolean, default=True)
-    date_ajout = db.Column(db.DateTime, default=datetime.utcnow)
-    date_modification = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    regime_foncier = db.Column(db.String(50), default='titre_foncier')  # clé de REGIMES
+    superficie = db.Column(db.Double, default=500.0)
+    numero_titre = db.Column(db.String(100), nullable=True)
+    # Passeport foncier : rien n'est acquis tant qu'un administrateur ne l'a pas renseigné
+    score_securite = db.Column(db.Integer, default=0)
+    audit_notaire = db.Column(db.String(150), nullable=True)
+    audit_geometre = db.Column(db.String(150), nullable=True)
+    verification_bornage = db.Column(db.Boolean, default=False)
+    certificat_non_litige = db.Column(db.Boolean, default=False)
+    date_ajout = db.Column(db.DateTime, default=utcnow)
+    date_modification = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
     user_id = db.Column(db.Integer, db.ForeignKey('utilisateur.id', ondelete='CASCADE'), nullable=False)
     medias = db.relationship('Media', backref='bien', lazy=True, cascade='all, delete-orphan')
 
@@ -83,24 +105,49 @@ class Bien(db.Model):
 
     @property
     def regime_label(self):
-        labels = {
-            'titre_foncier': 'Titre Foncier (TF)',
-            'acd': 'Arrêté de Concession Définitive (ACD)',
-            'cpf': 'Certificat de Propriété Foncière (CPF)',
-            'bail': 'Bail Emphytéotique de l\'État',
-            'coutumier_purge': 'Droit Coutumier Approuvé & Purgé'
-        }
-        return labels.get(self.regime_foncier, 'Titre Foncier (TF)')
+        return REGIMES.get(self.regime_foncier, REGIMES['titre_foncier'])
 
     @property
     def grade_securite(self):
-        if self.score_securite >= 95:
+        score = self.score_securite or 0
+        if score >= 95:
             return 'A+ Inattaquable'
-        elif self.score_securite >= 88:
+        if score >= 88:
             return 'A Sécurisé'
-        elif self.score_securite >= 80:
+        if score >= 80:
             return 'B Régularisé'
         return 'C Audit Renforcé'
+
+    @property
+    def passeport_complet(self):
+        return bool(self.audit_notaire and self.audit_geometre
+                    and self.verification_bornage and self.certificat_non_litige)
+
+    def reinitialiser_audit(self):
+        """Toute modification du dossier invalide l'audit : il doit repasser par l'administration."""
+        self.valide = False
+        self.titre_certifie = False
+        self.verification_bornage = False
+        self.certificat_non_litige = False
+        self.audit_notaire = None
+        self.audit_geometre = None
+        self.score_securite = 0
+
+    def to_map_dict(self):
+        """Charge utile minimale pour les marqueurs Leaflet."""
+        return {
+            'id': self.id,
+            'titre': self.titre,
+            'type_bien': self.type_bien,
+            'statut': self.statut,
+            'prix': self.prix,
+            'latitude': self.latitude,
+            'longitude': self.longitude,
+            'titre_certifie': self.titre_certifie,
+            'pays': self.pays,
+            'ville': self.ville,
+            'regime_label': self.regime_label,
+        }
 
     def to_dict(self):
         return {
@@ -119,8 +166,8 @@ class Bien(db.Model):
             'regime_foncier': self.regime_foncier or 'titre_foncier',
             'regime_label': self.regime_label,
             'superficie': self.superficie or 500,
-            'numero_titre': self.numero_titre or 'TF-10482',
-            'score_securite': self.score_securite or 95,
+            'numero_titre': self.numero_titre,
+            'score_securite': self.score_securite or 0,
             'grade_securite': self.grade_securite,
             'date_ajout': self.date_ajout.isoformat(),
             'proprietaire': self.proprietaire.nom,
@@ -131,7 +178,7 @@ class Favori(db.Model):
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey('utilisateur.id', ondelete='CASCADE'), nullable=False)
     bien_id = db.Column(db.Integer, db.ForeignKey('bien.id', ondelete='CASCADE'), nullable=False)
-    date_ajout = db.Column(db.DateTime, default=datetime.utcnow)
+    date_ajout = db.Column(db.DateTime, default=utcnow)
 
     utilisateur = db.relationship('Utilisateur', backref=db.backref('favoris', lazy=True, cascade='all, delete-orphan'))
     bien = db.relationship('Bien', backref=db.backref('favoris', lazy=True, cascade='all, delete-orphan'))
@@ -147,7 +194,7 @@ class DemandeVisite(db.Model):
     date_visite = db.Column(db.DateTime, nullable=False)
     message = db.Column(db.Text, nullable=True)
     statut = db.Column(db.String(20), default='en_attente')  # 'en_attente', 'confirmee', 'annulee'
-    date_creation = db.Column(db.DateTime, default=datetime.utcnow)
+    date_creation = db.Column(db.DateTime, default=utcnow)
 
     bien = db.relationship('Bien', backref=db.backref('demandes_visite', lazy=True, cascade='all, delete-orphan'))
 

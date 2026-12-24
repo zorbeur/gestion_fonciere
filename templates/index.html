@@ -29,16 +29,16 @@
         <div class="architect-search-deck max-w-5xl mx-auto">
             <!-- Onglets de Collection -->
             <div class="deck-tab-bar">
-                <button type="button" class="deck-tab-chip {% if not request.args.get('statut') and not request.args.get('type_bien') and not request.args.get('pays') %}active{% endif %}" onclick="applyDeckTab('', '', '')">
+                <button type="button" class="deck-tab-chip {% if not request.args.get('statut') and not request.args.get('type_bien') and not request.args.get('pays') %}active{% endif %}" onclick="applyDeckTab('', '')">
                     ✦ Tout le Continent
                 </button>
-                <button type="button" class="deck-tab-chip {% if request.args.get('statut') == 'vente' and request.args.get('type_bien') != 'terrain' %}active{% endif %}" onclick="applyDeckTab('vente', '', '')">
+                <button type="button" class="deck-tab-chip {% if request.args.get('statut') == 'vente' and request.args.get('type_bien') != 'terrain' %}active{% endif %}" onclick="applyDeckTab('vente', '')">
                     ◈ Propriétés en Vente
                 </button>
-                <button type="button" class="deck-tab-chip {% if request.args.get('statut') == 'location' %}active{% endif %}" onclick="applyDeckTab('location', '', '')">
+                <button type="button" class="deck-tab-chip {% if request.args.get('statut') == 'location' %}active{% endif %}" onclick="applyDeckTab('location', '')">
                     ❖ Résidences en Location
                 </button>
-                <button type="button" class="deck-tab-chip {% if request.args.get('type_bien') == 'terrain' %}active{% endif %}" onclick="applyDeckTab('', 'terrain', '')">
+                <button type="button" class="deck-tab-chip {% if request.args.get('type_bien') == 'terrain' %}active{% endif %}" onclick="applyDeckTab('', 'terrain')">
                     📜 Terrains Titrés
                 </button>
             </div>
@@ -56,12 +56,9 @@
                             </div>
                             <select class="deck-field-select" id="pays" name="pays">
                                 <option value="">Tous pays</option>
-                                <option value="Sénégal" {% if request.args.get('pays') == 'Sénégal' %}selected{% endif %}>🇸🇳 Sénégal</option>
-                                <option value="Côte d'Ivoire" {% if request.args.get('pays') == "Côte d'Ivoire" %}selected{% endif %}>🇨🇮 Côte d'Ivoire</option>
-                                <option value="Cameroun" {% if request.args.get('pays') == 'Cameroun' %}selected{% endif %}>🇨🇲 Cameroun</option>
-                                <option value="Bénin" {% if request.args.get('pays') == 'Bénin' %}selected{% endif %}>🇧🇯 Bénin</option>
-                                <option value="Rwanda" {% if request.args.get('pays') == 'Rwanda' %}selected{% endif %}>🇷🇼 Rwanda</option>
-                                <option value="Togo" {% if request.args.get('pays') == 'Togo' %}selected{% endif %}>🇹🇬 Togo</option>
+                                {% for nom, drapeau in pays_disponibles.items() %}
+                                <option value="{{ nom }}" {% if request.args.get('pays') == nom %}selected{% endif %}>{{ drapeau }} {{ nom }}</option>
+                                {% endfor %}
                             </select>
                         </div>
                     </div>
@@ -74,11 +71,9 @@
                             </div>
                             <select class="deck-field-select" id="regime" name="regime">
                                 <option value="">Tous régimes</option>
-                                <option value="TF" {% if request.args.get('regime') == 'TF' %}selected{% endif %}>Titre Foncier (TF)</option>
-                                <option value="ACD" {% if request.args.get('regime') == 'ACD' %}selected{% endif %}>Arrêté Concession (ACD)</option>
-                                <option value="CPF" {% if request.args.get('regime') == 'CPF' %}selected{% endif %}>Certificat Propriété (CPF)</option>
-                                <option value="UPID" {% if request.args.get('regime') == 'UPID' %}selected{% endif %}>UPID / Rwanda Cadastre</option>
-                                <option value="Bail" {% if request.args.get('regime') == 'Bail' %}selected{% endif %}>Bail Emphytéotique</option>
+                                {% for code, label in regimes.items() %}
+                                <option value="{{ code }}" {% if request.args.get('regime') == code %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
                             </select>
                         </div>
                     </div>
@@ -114,7 +109,7 @@
                     <div class="col-lg-2 col-md-6">
                         <div class="deck-field-block">
                             <div class="deck-field-caption">
-                                <i class="fa-solid fa-shield-check"></i> Audit Sécurité
+                                <i class="fa-solid fa-shield-halved"></i> Audit Sécurité
                             </div>
                             <select class="deck-field-select" id="certifie" name="certifie">
                                 <option value="">Tous statuts</option>
@@ -193,7 +188,7 @@
             <span class="badge bg-light text-dark border px-3 py-2"><i class="fa-solid fa-earth-africa text-warning me-1"></i> {{ request.args.get('pays') }}</span>
         {% endif %}
         {% if request.args.get('regime') %}
-            <span class="badge bg-light text-dark border px-3 py-2"><i class="fa-solid fa-scale-balanced text-primary me-1"></i> Régime: {{ request.args.get('regime') }}</span>
+            <span class="badge bg-light text-dark border px-3 py-2"><i class="fa-solid fa-scale-balanced text-primary me-1"></i> Régime: {{ regimes.get(request.args.get('regime'), request.args.get('regime')) }}</span>
         {% endif %}
         {% if request.args.get('search_query') %}
             <span class="badge bg-light text-dark border px-3 py-2">Recherche: "{{ request.args.get('search_query') }}"</span>
@@ -205,11 +200,11 @@
             <span class="badge bg-light text-dark border px-3 py-2">{{ request.args.get('type_bien')|capitalize }}</span>
         {% endif %}
         {% if request.args.get('prix_max') %}
-            <span class="badge bg-light text-dark border px-3 py-2">Budget Max: {{ "{:,}".format(request.args.get('prix_max')|float)|replace(',', ' ') }} FCFA</span>
+            <span class="badge bg-light text-dark border px-3 py-2">Budget Max: {{ "{:,.0f}".format(request.args.get('prix_max')|float)|replace(',', ' ') }} FCFA</span>
         {% endif %}
         {% if request.args.get('certifie') == '1' %}
             <span class="badge text-white px-3 py-2" style="background-color: var(--color-gold);">
-                <i class="fa-solid fa-shield-check me-1"></i> Titre Foncier Certifié
+                <i class="fa-solid fa-shield-halved me-1"></i> Titre Foncier Certifié
             </span>
         {% endif %}
         <a href="{{ url_for('index') }}" class="btn btn-sm text-danger text-decoration-none ms-auto py-0 fw-bold">
@@ -278,14 +273,14 @@
                                 <video src="{{ url_for('uploaded_file', filename=first_media.url) }}" class="estate-photo"></video>
                             {% endif %}
                         {% else %}
-                            <img src="{{ url_for('static', filename='placeholder.png') }}" class="estate-photo" alt="Pas d'image">
+                            <img src="{{ url_for('static', filename='placeholder.svg') }}" class="estate-photo" alt="Pas d'image">
                         {% endif %}
                     </div>
 
                     <!-- Corps Éditorial -->
                     <div class="estate-dossier-body">
                         <!-- Territoire & Régime Foncier -->
-                        <div class="d-flex align-items-center justify-content-between mb-2">
+                        <div class="d-flex flex-wrap gap-1 align-items-center justify-content-between mb-2">
                             <span class="badge rounded-pill px-2 py-1 font-monospace" style="background: var(--color-surface-soft); color: var(--color-ink); font-size: 0.72rem; border: 1px solid var(--color-hairline);">
                                 <i class="fa-solid fa-map-pin me-1 text-danger"></i> {{ bien.ville or 'Dakar' }}, {{ bien.pays or 'Sénégal' }}
                             </span>
@@ -310,9 +305,9 @@
                         <!-- Numéro Cadastral & Score Sécurité Anti-Litige -->
                         <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom border-light">
                             <span class="small text-muted font-monospace" style="font-size: 0.75rem;">
-                                <i class="fa-solid fa-fingerprint me-1 text-warning"></i>{{ bien.numero_titre or ('SN-' ~ bien.id) }}
+                                <i class="fa-solid fa-fingerprint me-1 text-warning"></i>{{ bien.numero_titre or 'Titre non renseigné' }}
                             </span>
-                            {% if bien.score_securite %}
+                            {% if bien.score_securite is not none %}
                                 {% if bien.score_securite >= 95 %}
                                     <span class="badge badge-grade-aplus rounded-pill px-2 py-1" style="font-size: 0.7rem;">Grade A+ ({{ bien.score_securite }}/100)</span>
                                 {% elif bien.score_securite >= 88 %}
@@ -412,9 +407,9 @@ const allBiensMap = {{ all_biens_map | tojson }};
 
 function applyDeckTab(statutVal, typeVal) {
     document.getElementById('deck_statut').value = statutVal;
-    if (typeVal) {
-        document.getElementById('type_bien').value = typeVal;
-    }
+    document.getElementById('type_bien').value = typeVal;
+    // « Tout le Continent » réinitialise aussi le pays
+    if (!statutVal && !typeVal) document.getElementById('pays').value = '';
     document.getElementById('deckSearchForm').submit();
 }
 
@@ -468,17 +463,16 @@ function initEditorialClusterMap() {
                     const certifieHtml = bien.titre_certifie ? '<div style="font-size: 11px; color: #c59b53; font-weight: 800; margin-bottom: 4px;"><i class="fa-solid fa-shield-halved"></i> Titre Certifié Conforme</div>' : '';
                     const territoryText = (bien.ville || 'Dakar') + ', ' + (bien.pays || 'Sénégal');
                     const regimeText = bien.regime_label || bien.regime_foncier || 'Titre Foncier';
-                    const scoreText = bien.score_securite ? `Score Sécurité: ${bien.score_securite}/100` : '';
 
                     const popupContent = `
                         <div class="popup-architect-card">
                             ${certifieHtml}
-                            <div class="popup-architect-title">${bien.titre}</div>
-                            <div class="small text-muted mb-1"><i class="fa-solid fa-location-dot text-danger me-1"></i>${territoryText}</div>
+                            <div class="popup-architect-title">${escapeHtml(bien.titre)}</div>
+                            <div class="small text-muted mb-1"><i class="fa-solid fa-location-dot text-danger me-1"></i>${escapeHtml(territoryText)}</div>
                             <div class="popup-architect-price">${formattedPrice}</div>
                             <div class="d-flex justify-content-between text-muted small mb-2">
-                                <span>${statusText} • ${bien.type_bien}</span>
-                                <span class="badge bg-light text-dark border">${regimeText}</span>
+                                <span>${statusText} • ${escapeHtml(bien.type_bien)}</span>
+                                <span class="badge bg-light text-dark border">${escapeHtml(regimeText)}</span>
                             </div>
                             <a href="/voir_bien/${bien.id}" class="btn btn-sm rounded-pill w-100 py-1 font-display" style="background: var(--color-basalt); color: var(--color-gold); font-size: 12px; font-weight: 700;">
                                 Consulter le dossier <i class="fa-solid fa-arrow-right ms-1"></i>

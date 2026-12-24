@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}Gestion Foncière Afrique - Terres & Patrimoine Titré d'Exception{% endblock %}</title>
     
     <!-- Typographies Exclusives : Syne (Architectural Display) & DM Sans (Modern Body) -->
@@ -180,10 +181,9 @@
                 <div class="col-lg-2 col-md-3 col-6 footer-patrimoine-links">
                     <div class="footer-patrimoine-heading">Régimes Titrés</div>
                     <ul class="list-unstyled mb-0">
-                        <li><a href="{{ url_for('index', regime='TF') }}">Titre Foncier (TF)</a></li>
-                        <li><a href="{{ url_for('index', regime='ACD') }}">Arrêté Concession (ACD)</a></li>
-                        <li><a href="{{ url_for('index', regime='CPF') }}">Propriété Foncière (CPF)</a></li>
-                        <li><a href="{{ url_for('index', regime='UPID') }}">UPID & Freehold (Rwanda)</a></li>
+                        {% for code in ('titre_foncier', 'acd', 'cpf', 'upid') %}
+                        <li><a href="{{ url_for('index', regime=code) }}">{{ regimes[code] }}</a></li>
+                        {% endfor %}
                         <li><a href="{{ url_for('index', certifie='1') }}">Titres Vérifiés & Audités</a></li>
                     </ul>
                 </div>
@@ -229,6 +229,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
     
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
     <script>
     // --- MOTEUR DE DEVISES PANAFRICAINES & INTERNATIONALES ---
     const CURRENCY_RATES = {
@@ -287,7 +288,7 @@
     });
 
     function toggleFavorite(bienId, btnElem) {
-        fetch('/api/favori/' + bienId, {
+        apiFetch('/api/favori/' + bienId, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' }
         })

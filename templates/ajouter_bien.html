@@ -12,61 +12,12 @@
                 </div>
                 <div class="card-body">
                     <form method="POST" enctype="multipart/form-data">
-                        <div class="mb-3">
-                            <label for="titre" class="form-label">Titre</label>
-                            <input type="text" class="form-control" id="titre" name="titre" required>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="description" class="form-label">Description</label>
-                            <textarea class="form-control" id="description" name="description" rows="4" required></textarea>
-                        </div>
-
-                        <div class="row mb-3">
-                            <div class="col-md-6">
-                                <label for="type_bien" class="form-label">Type de bien</label>
-                                <select class="form-select" id="type_bien" name="type_bien" required>
-                                    <option value="">Sélectionner...</option>
-                                    <option value="terrain">Terrain</option>
-                                    <option value="maison">Maison</option>
-                                    <option value="appartement">Appartement</option>
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label for="statut" class="form-label">Statut</label>
-                                <select class="form-select" id="statut" name="statut" required>
-                                    <option value="">Sélectionner...</option>
-                                    <option value="vente">À vendre</option>
-                                    <option value="location">À louer</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="prix" class="form-label">Prix (FCFA)</label>
-                            <input type="number" class="form-control" id="prix" name="prix" required min="0">
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">Localisation</label>
-                            <div id="map" style="height: 400px;" class="mb-2"></div>
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <label for="latitude" class="form-label">Latitude</label>
-                                    <input type="number" class="form-control" id="latitude" name="latitude" step="any" required>
-                                </div>
-                                <div class="col-md-6">
-                                    <label for="longitude" class="form-label">Longitude</label>
-                                    <input type="number" class="form-control" id="longitude" name="longitude" step="any" required>
-                                </div>
-                            </div>
-                            <div class="form-text">Cliquez sur la carte pour définir la position</div>
-                        </div>
+                        {% include "_champs_bien.html" %}
 
                         <div class="mb-3">
                             <label for="media" class="form-label">Médias</label>
                             <input type="file" class="form-control" id="media" name="media" accept="image/*,video/*" multiple>
-                            <div class="form-text">Formats acceptés : JPG, PNG, GIF, MP4, WEBM</div>
+                            <div class="form-text">Formats acceptés : JPG, PNG, GIF, WEBP, MP4, WEBM (16 Mo maximum au total)</div>
                         </div>
 
                         <div id="mediaPreview" class="row mb-3"></div>
@@ -84,36 +35,9 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+<script src="{{ url_for('static', filename='js/localisation.js') }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Initialisation de la carte centrée sur Dakar
-    const map = L.map('map').setView([14.7167, -17.4677], 13);
-    
-    // Ajout du fond de carte
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors'
-    }).addTo(map);
-    
-    let marker = null;
-    
-    // Gestion du clic sur la carte
-    map.on('click', function(e) {
-        const lat = e.latlng.lat;
-        const lng = e.latlng.lng;
-        
-        // Mise à jour des champs de coordonnées
-        document.getElementById('latitude').value = lat.toFixed(6);
-        document.getElementById('longitude').value = lng.toFixed(6);
-        
-        // Mise à jour du marqueur
-        if (marker) {
-            map.removeLayer(marker);
-        }
-        marker = L.marker([lat, lng]).addTo(map);
-    });
-    
     // Prévisualisation des médias
     document.getElementById('media').addEventListener('change', function(e) {
         const preview = document.getElementById('mediaPreview');
@@ -146,4 +70,4 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 </script>
-{% endblock %} 
+{% endblock %}

@@ -1,45 +1,52 @@
-version: '3.8'
+name: gestion_fonciere
 
 services:
   db:
-    image: mysql:8.0
-    container_name: gestion_fonciere_db
-    restart: always
+    image: mysql:8.4
+    restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:-Amos1436}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
       MYSQL_DATABASE: ${MYSQL_DB:-mop}
-      MYSQL_USER: ${MYSQL_USER:-user_foncier}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-Amos1436}
-    ports:
-      - "3307:3306"
+      MYSQL_USER: ${MYSQL_USER:-foncier}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?définir MYSQL_PASSWORD dans .env}
     volumes:
       - db_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
-      interval: 10s
+      # 127.0.0.1 force le TCP : le serveur temporaire d'initialisation n'écoute que sur le socket
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 20
+      start_period: 60s
 
   web:
     build: .
-    container_name: gestion_fonciere_web
-    restart: always
+    image: gestion_fonciere:latest
+    restart: unless-stopped
+    init: true
     depends_on:
       db:
         condition: service_healthy
-    env_file:
-      - .env
     environment:
+      SECRET_KEY: ${SECRET_KEY:?définir SECRET_KEY dans .env}
+      DEBUG: "false"
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       MYSQL_HOST: db
-      MYSQL_PORT: 3306
-      MYSQL_USER: ${MYSQL_USER:-user_foncier}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-Amos1436}
+      MYSQL_PORT: "3306"
+      MYSQL_USER: ${MYSQL_USER:-foncier}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?définir MYSQL_PASSWORD dans .env}
       MYSQL_DB: ${MYSQL_DB:-mop}
-      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-user_foncier}:${MYSQL_PASSWORD:-Amos1436}@db:3306/${MYSQL_DB:-mop}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      DEMO_MODE: ${DEMO_MODE:-false}
+      DEFAULT_WHATSAPP_NUMBER: ${DEFAULT_WHATSAPP_NUMBER:-+221770000000}
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
     ports:
-      - "5000:5000"
+      - "${PORT:-5000}:5000"
     volumes:
       - uploads_data:/app/static/uploads
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   db_data:

@@ -12,41 +12,8 @@
                 </div>
                 <div class="card-body">
                     <form method="POST">
-                        <div class="mb-3">
-                            <label for="titre" class="form-label">Titre</label>
-                            <input type="text" class="form-control" id="titre" name="titre" value="{{ bien.titre }}" required>
-                        </div>
-                        <div class="mb-3">
-                            <label for="description" class="form-label">Description</label>
-                            <textarea class="form-control" id="description" name="description" rows="4" required>{{ bien.description }}</textarea>
-                        </div>
-                        <div class="mb-3">
-                            <label for="type_bien" class="form-label">Type de bien</label>
-                            <select class="form-select" id="type_bien" name="type_bien" required>
-                                <option value="terrain" {% if bien.type_bien == 'terrain' %}selected{% endif %}>Terrain</option>
-                                <option value="maison" {% if bien.type_bien == 'maison' %}selected{% endif %}>Maison</option>
-                                <option value="appartement" {% if bien.type_bien == 'appartement' %}selected{% endif %}>Appartement</option>
-                            </select>
-                        </div>
-                        <div class="mb-3">
-                            <label for="statut" class="form-label">Statut</label>
-                            <select class="form-select" id="statut" name="statut" required>
-                                <option value="vente" {% if bien.statut == 'vente' %}selected{% endif %}>À vendre</option>
-                                <option value="location" {% if bien.statut == 'location' %}selected{% endif %}>À louer</option>
-                            </select>
-                        </div>
-                        <div class="mb-3">
-                            <label for="prix" class="form-label">Prix (FCFA)</label>
-                            <input type="number" class="form-control" id="prix" name="prix" value="{{ bien.prix }}" required>
-                        </div>
-                        <div class="mb-3">
-                            <label for="latitude" class="form-label">Latitude</label>
-                            <input type="number" step="any" class="form-control" id="latitude" name="latitude" value="{{ bien.latitude }}" required>
-                        </div>
-                        <div class="mb-3">
-                            <label for="longitude" class="form-label">Longitude</label>
-                            <input type="number" step="any" class="form-control" id="longitude" name="longitude" value="{{ bien.longitude }}" required>
-                        </div>
+                        {% include "_champs_bien.html" %}
+                        <div class="alert alert-warning small">Toute modification annule l'audit et la mise en ligne : le dossier devra être de nouveau validé par l'administration.</div>
                         <div class="d-grid gap-2">
                             <button type="submit" class="btn btn-primary">Enregistrer les modifications</button>
                             <a href="{{ url_for('cooperateur_dashboard') }}" class="btn btn-secondary">Annuler</a>
@@ -62,10 +29,11 @@
                 </div>
                 <div class="card-body">
                     <form action="{{ url_for('ajouter_media', bien_id=bien.id) }}" method="POST" enctype="multipart/form-data">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="mb-3">
                             <label for="media" class="form-label">Ajouter un média</label>
                             <input type="file" class="form-control" id="media" name="media" accept="image/*,video/*" required>
-                            <small class="form-text text-muted">Formats acceptés : JPG, PNG, GIF, MP4, WEBM</small>
+                            <small class="form-text text-muted">Formats acceptés : JPG, PNG, GIF, WEBP, MP4, WEBM (16 Mo maximum)</small>
                         </div>
                         <div class="d-grid">
                             <button type="submit" class="btn btn-primary">Ajouter</button>
@@ -86,7 +54,10 @@
                             </video>
                             {% endif %}
                             <div class="mt-2">
-                                <a href="{{ url_for('supprimer_media', media_id=media.id) }}" class="btn btn-danger btn-sm" onclick="return confirm('Êtes-vous sûr de vouloir supprimer ce média ?')">Supprimer</a>
+                                <form method="POST" action="{{ url_for('supprimer_media', media_id=media.id) }}" onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer ce média ?')">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-danger btn-sm">Supprimer</button>
+                                </form>
                             </div>
                         </div>
                         {% endfor %}
@@ -97,25 +68,8 @@
     </div>
 </div>
 
-<div id="map" class="mt-4"></div>
+{% endblock %}
 
 {% block extra_js %}
-<script>
-    // Initialisation de la carte
-    const map = L.map('map').setView([{{ bien.latitude }}, {{ bien.longitude }}], 15);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors'
-    }).addTo(map);
-
-    // Ajout du marqueur
-    const marker = L.marker([{{ bien.latitude }}, {{ bien.longitude }}]).addTo(map);
-
-    // Mise à jour des coordonnées lors du clic sur la carte
-    map.on('click', function(e) {
-        marker.setLatLng(e.latlng);
-        document.getElementById('latitude').value = e.latlng.lat;
-        document.getElementById('longitude').value = e.latlng.lng;
-    });
-</script>
+<script src="{{ url_for('static', filename='js/localisation.js') }}"></script>
 {% endblock %}
-{% endblock %} 

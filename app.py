@@ -1,36 +1,48 @@
 # app.py
-from flask import Flask, jsonify, request, render_template, redirect, url_for, flash, send_from_directory
-from configs import Config
-from models import db, Utilisateur, Bien, Media, Favori, DemandeVisite
-from flask_jwt_extended import create_access_token, jwt_required, JWTManager, get_jwt_identity, verify_jwt_in_request, get_jwt
-from werkzeug.security import generate_password_hash, check_password_hash
-from functools import wraps
-from flask_login import LoginManager, login_user, logout_user, login_required, current_user
-from datetime import datetime
 import os
-import uuid
-from werkzeug.utils import secure_filename
-from PIL import Image, ImageOps
-import json
+from datetime import datetime
+from functools import wraps
+from urllib.parse import urlsplit
+
+from email_validator import EmailNotValidError, validate_email
+from flask import (Flask, abort, flash, jsonify, redirect, render_template, request,
+                   send_from_directory, url_for)
+from flask_login import LoginManager, current_user, login_required, login_user, logout_user
+from flask_migrate import Migrate
+from flask_wtf.csrf import CSRFError, CSRFProtect
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.orm import joinedload, selectinload
+
+from cli import register_cli
+from configs import Config
+from models import (PAYS, REGIMES, ROLES, STATUTS, TYPES_BIEN, Bien, DemandeVisite, Favori, Media,
+                    Utilisateur, db, utcnow)
+from services import (FormulaireInvalide, enregistrer_media, lire_formulaire_audit,
+                      lire_formulaire_bien, supprimer_fichiers)
 
 app = Flask(__name__)
 app.config.from_object(Config)
 
 # Initialisation des extensions
 db.init_app(app)
-jwt = JWTManager(app)
+migrate = Migrate(app, db)
+csrf = CSRFProtect(app)
+register_cli(app)
 
-# Configuration de Flask-Login
 login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = 'login'
+login_manager.login_message = 'Veuillez vous connecter pour accéder à cette page.'
+login_manager.login_message_category = 'warning'
 
-# Création du dossier uploads s'il n'existe pas
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+
 
 @login_manager.user_loader
 def load_user(user_id):
-    return Utilisateur.query.get(int(user_id))
+    return db.session.get(Utilisateur, int(user_id))
+
 
 def role_required(role):
     def decorator(f):
@@ -43,39 +55,64 @@ def role_required(role):
         return decorated_function
     return decorator
 
-def allowed_file(filename):
-    ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'mp4', 'webm'}
-    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
-def save_optimized_media(file_storage, upload_folder, max_dim=1600, quality=85):
-    """Compresse et convertit les images en WebP avec Pillow pour un chargement rapide."""
-    orig_filename = secure_filename(file_storage.filename)
-    ext = orig_filename.rsplit('.', 1)[1].lower() if '.' in orig_filename else ''
-    
-    if ext in ('mp4', 'webm'):
-        unique_name = f"{uuid.uuid4().hex}_{orig_filename}"
-        dest_path = os.path.join(upload_folder, unique_name)
-        file_storage.save(dest_path)
-        return unique_name, 'video'
-    
-    unique_name = f"{uuid.uuid4().hex}.webp"
-    dest_path = os.path.join(upload_folder, unique_name)
+def email_normalise(valeur):
+    """Renvoie l'email normalisé en minuscules, ou None s'il est invalide."""
     try:
-        img = Image.open(file_storage)
-        img = ImageOps.exif_transpose(img)
-        if img.mode in ('RGBA', 'P'):
-            img = img.convert('RGBA')
-        else:
-            img = img.convert('RGB')
-        img.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
-        img.save(dest_path, 'WEBP', quality=quality, optimize=True)
-        return unique_name, 'image'
-    except Exception:
-        fallback_name = f"{uuid.uuid4().hex}_{orig_filename}"
-        dest_path = os.path.join(upload_folder, fallback_name)
-        file_storage.seek(0)
-        file_storage.save(dest_path)
-        return fallback_name, 'image'
+        return validate_email((valeur or '').strip(), check_deliverability=False).normalized.lower()
+    except EmailNotValidError:
+        return None
+
+
+def redirection_sure(cible):
+    """N'accepte que les chemins internes (protection contre l'open redirect)."""
+    if not cible or not cible.startswith('/') or cible.startswith('//') or '\\' in cible:
+        return None
+    parties = urlsplit(cible)
+    return cible if not parties.scheme and not parties.netloc else None
+
+
+def erreur(message, code):
+    """Réponse d'erreur en JSON pour l'API, en HTML sinon."""
+    if request.path.startswith('/api/'):
+        return jsonify({'success': False, 'message': message}), code
+    return render_template('erreur.html', code=code, message=message), code
+
+
+@app.errorhandler(404)
+def page_introuvable(_):
+    return erreur("Cette page ou ce dossier n'existe pas.", 404)
+
+
+@app.errorhandler(413)
+def fichier_trop_volumineux(_):
+    return erreur('Envoi trop volumineux : 16 Mo maximum par requête.', 413)
+
+
+@app.errorhandler(CSRFError)
+def csrf_invalide(_):
+    return erreur('Session expirée ou formulaire invalide. Rechargez la page puis réessayez.', 400)
+
+
+@app.errorhandler(500)
+def erreur_interne(_):
+    db.session.rollback()
+    if request.path.startswith('/api/'):
+        return jsonify({'success': False, 'message': 'Erreur interne'}), 500
+    # Page autonome : le layout interroge la base, qui est peut-être la cause de l'erreur
+    return ('<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>Erreur interne</title>'
+            '<h1>Erreur interne</h1><p>Un incident est survenu. Veuillez réessayer plus tard.</p>'), 500
+
+
+@app.route('/healthz')
+def healthz():
+    try:
+        db.session.execute(text('SELECT 1'))
+    except SQLAlchemyError:
+        app.logger.exception('Base de données injoignable')
+        return jsonify({'status': 'error'}), 503
+    return jsonify({'status': 'ok'})
+
 
 @app.context_processor
 def inject_global_vars():
@@ -84,7 +121,12 @@ def inject_global_vars():
         fav_count = Favori.query.filter_by(user_id=current_user.id).count()
     return dict(
         favoris_count=fav_count,
-        default_whatsapp=app.config.get('DEFAULT_WHATSAPP_NUMBER', '+221770000000')
+        default_whatsapp=app.config['DEFAULT_WHATSAPP_NUMBER'],
+        demo_mode=app.config['DEMO_MODE'],
+        pays_disponibles=PAYS,
+        regimes=REGIMES,
+        types_bien=TYPES_BIEN,
+        statuts=STATUTS
     )
 
 
@@ -125,13 +167,13 @@ def index():
 
     if type_bien_filter:
         query = query.filter_by(type_bien=type_bien_filter)
-    
+
     if statut_filter:
         query = query.filter_by(statut=statut_filter)
 
     if certifie_filter in ('1', 'true', 'True'):
         query = query.filter_by(titre_certifie=True)
-    
+
     if prix_min_filter is not None:
         query = query.filter(Bien.prix >= prix_min_filter)
 
@@ -139,15 +181,15 @@ def index():
         query = query.filter(Bien.prix <= prix_max_filter)
 
     # Tous les biens filtrés pour le clustering de la carte (Leaflet)
-    all_matching = query.all()
-    all_biens_map = [b.to_dict() for b in all_matching]
+    all_biens_map = [b.to_map_dict() for b in query.all()]
 
     # Pagination ordonnée par date d'ajout décroissante
-    pagination = query.order_by(Bien.date_ajout.desc()).paginate(page=page, per_page=per_page, error_out=False)
+    pagination = (
+        query.options(joinedload(Bien.proprietaire), selectinload(Bien.medias))
+        .order_by(Bien.date_ajout.desc(), Bien.id.desc())
+        .paginate(page=page, per_page=per_page, error_out=False)
+    )
     biens_list = [b.to_dict() for b in pagination.items]
-
-    # Liste des pays disponibles
-    available_countries = ['Sénégal', 'Côte d\'Ivoire', 'Cameroun', 'Bénin', 'Rwanda', 'Togo']
 
     # Liste des IDs favoris de l'utilisateur connecté
     user_favoris_ids = []
@@ -159,8 +201,7 @@ def index():
         biens=biens_list,
         all_biens_map=all_biens_map,
         pagination=pagination,
-        user_favoris_ids=user_favoris_ids,
-        available_countries=available_countries
+        user_favoris_ids=user_favoris_ids
     )
 
 
@@ -168,55 +209,63 @@ def index():
 def login():
     if current_user.is_authenticated:
         return redirect(url_for('index'))
-    
+
     if request.method == 'POST':
-        email = request.form.get('email')
+        email = (request.form.get('email') or '').strip().lower()
         password = request.form.get('password')
-        
+
         # Validation des champs requis
         if not all([email, password]):
             flash('Email et mot de passe sont requis', 'danger')
             return redirect(url_for('login'))
-        
+
         user = Utilisateur.query.filter_by(email=email).first()
-        
+
         if user and user.check_password(password):
-            login_user(user)
-            next_page = request.args.get('next')
+            login_user(user, remember='remember' in request.form)
+            next_page = redirection_sure(request.args.get('next'))
             flash('Connexion réussie !', 'success')
             return redirect(next_page or url_for('index'))
         else:
             flash('Email ou mot de passe incorrect', 'danger')
-    
+
     return render_template('login.html')
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     if current_user.is_authenticated:
         return redirect(url_for('index'))
-    
+
     if request.method == 'POST':
-        nom = request.form.get('nom')
-        email = request.form.get('email')
+        nom = (request.form.get('nom') or '').strip()
+        email = email_normalise(request.form.get('email'))
         telephone = request.form.get('telephone', '').strip()
         password = request.form.get('password')
         role = request.form.get('role', 'client')
-        
+
+        # Le rôle admin ne s'obtient jamais par inscription publique
+        if role not in ('client', 'cooperateur'):
+            flash('Type de compte invalide', 'danger')
+            return redirect(url_for('register'))
+
         # Validation des champs requis
         if not all([nom, email, password]):
-            flash('Nom, email et mot de passe sont obligatoires', 'danger')
+            flash('Nom, email valide et mot de passe sont obligatoires', 'danger')
             return redirect(url_for('register'))
-        
-        # Validation de l'email
+
+        if len(nom) > 100 or len(email) > 100 or len(telephone) > 30:
+            flash('Nom, email ou téléphone trop long', 'danger')
+            return redirect(url_for('register'))
+
         if Utilisateur.query.filter_by(email=email).first():
             flash('Cet email est déjà utilisé', 'danger')
             return redirect(url_for('register'))
-        
+
         # Validation du mot de passe
-        if len(password) < 6:
-            flash('Le mot de passe doit contenir au moins 6 caractères', 'danger')
+        if len(password) < 8:
+            flash('Le mot de passe doit contenir au moins 8 caractères', 'danger')
             return redirect(url_for('register'))
-        
+
         try:
             user = Utilisateur(nom=nom, email=email, telephone=telephone, role=role)
             user.set_password(password)
@@ -224,10 +273,11 @@ def register():
             db.session.commit()
             flash('Inscription réussie ! Vous pouvez maintenant vous connecter.', 'success')
             return redirect(url_for('login'))
-        except Exception as e:
+        except SQLAlchemyError:
             db.session.rollback()
+            app.logger.exception('Échec de %s', request.path)
             flash('Une erreur est survenue lors de l\'inscription', 'danger')
-    
+
     return render_template('register.html')
 
 @app.route('/admin/dashboard')
@@ -235,15 +285,16 @@ def register():
 @role_required('admin')
 def admin_dashboard():
     biens = Bien.query.order_by(Bien.date_ajout.desc()).all()
-    users = Utilisateur.query.all()
-    demandes = DemandeVisite.query.all()
+    users = Utilisateur.query.options(selectinload(Utilisateur.biens)).all()
 
     # Filtre pays optionnel
     filter_pays = request.args.get('pays', '').strip()
     if filter_pays:
         stats_biens = [b for b in biens if b.pays == filter_pays]
+        demandes = DemandeVisite.query.join(Bien).filter(Bien.pays == filter_pays).all()
     else:
         stats_biens = biens
+        demandes = DemandeVisite.query.all()
 
     # 1. Métriques Macro & Financières
     total_biens = len(stats_biens)
@@ -264,11 +315,8 @@ def admin_dashboard():
 
     # Répartition des régimes fonciers
     regimes_counts = {
-        'Titre Foncier (TF)': sum(1 for b in stats_biens if b.regime_foncier == 'titre_foncier'),
-        'ACD (Côte d\'Ivoire)': sum(1 for b in stats_biens if b.regime_foncier == 'acd'),
-        'CPF (Bénin)': sum(1 for b in stats_biens if b.regime_foncier == 'cpf'),
-        'Bail Emphytéotique': sum(1 for b in stats_biens if b.regime_foncier == 'bail'),
-        'Coutumier Purifié': sum(1 for b in stats_biens if b.regime_foncier == 'coutumier_purge')
+        label: sum(1 for b in stats_biens if b.regime_foncier == code)
+        for code, label in REGIMES.items()
     }
 
     # Répartition par grade de sécurité
@@ -292,11 +340,12 @@ def admin_dashboard():
             'superficie': sum(b.superficie or 0 for b in p_biens)
         }
 
-    # 4. Historique Temporel sur 5+ ans (2021-2026)
-    years = [2021, 2022, 2023, 2024, 2025, 2026]
+    # 4. Historique annuel (6 dernières années)
+    annee_courante = utcnow().year
+    years = list(range(annee_courante - 5, annee_courante + 1))
     yearly_counts = {y: 0 for y in years}
     yearly_values = {y: 0 for y in years}
-    for b in biens:
+    for b in stats_biens:
         if b.date_ajout:
             y = b.date_ajout.year
             if y in yearly_counts:
@@ -357,10 +406,10 @@ def cooperateur_dashboard():
     # Appliquer les filtres si présents
     if type_bien_filter:
         query = query.filter_by(type_bien=type_bien_filter)
-    
+
     if statut_filter:
         query = query.filter_by(statut=statut_filter)
-    
+
     if validation_filter:
         if validation_filter == 'valide':
             query = query.filter_by(valide=True)
@@ -397,113 +446,121 @@ def mes_favoris():
 @role_required('cooperateur')
 def ajouter_bien():
     if request.method == 'POST':
+        fichiers_crees = []
         try:
-            bien = Bien(
-                titre=request.form.get('titre'),
-                description=request.form.get('description'),
-                type_bien=request.form.get('type_bien'),
-                statut=request.form.get('statut'),
-                prix=float(request.form.get('prix')),
-                latitude=float(request.form.get('latitude')),
-                longitude=float(request.form.get('longitude')),
-                user_id=current_user.id,
-                valide=False
-            )
+            bien = Bien(**lire_formulaire_bien(request.form), user_id=current_user.id, valide=False)
+            for fichier in request.files.getlist('media'):
+                if fichier.filename:
+                    nom, type_media = enregistrer_media(fichier)
+                    fichiers_crees.append(nom)
+                    bien.medias.append(Media(type=type_media, url=nom))
             db.session.add(bien)
-            db.session.flush() # Récupère l'ID du bien créé pour associer les médias
-
-            # Gestion et compression automatique WebP des photos/vidéos téléversées
-            uploaded_files = request.files.getlist('media')
-            for file in uploaded_files:
-                if file and file.filename != '' and allowed_file(file.filename):
-                    filename, media_type = save_optimized_media(file, app.config['UPLOAD_FOLDER'])
-                    media = Media(type=media_type, url=filename, bien_id=bien.id)
-                    db.session.add(media)
-
             db.session.commit()
-            flash('Bien ajouté avec succès et optimisé au format WebP ! En attente de validation.', 'success')
+            flash('Bien ajouté avec succès ! En attente de validation.', 'success')
             return redirect(url_for('cooperateur_dashboard'))
-        except Exception as e:
+        except FormulaireInvalide as e:
             db.session.rollback()
-            flash(f'Une erreur est survenue lors de l\'ajout du bien: {str(e)}', 'danger')
-    
-    return render_template('ajouter_bien.html')
+            supprimer_fichiers(fichiers_crees)
+            flash(str(e), 'danger')
+        except SQLAlchemyError:
+            db.session.rollback()
+            supprimer_fichiers(fichiers_crees)
+            app.logger.exception("Échec de l'ajout d'un bien")
+            flash("Une erreur est survenue lors de l'ajout du bien", 'danger')
+
+    # En cas d'erreur, le formulaire est réaffiché avec la saisie de l'utilisateur
+    return render_template('ajouter_bien.html', valeurs=request.form)
 
 
 @app.route('/modifier_bien/<int:id>', methods=['GET', 'POST'])
 @login_required
 @role_required('cooperateur')
 def modifier_bien(id):
-    bien = Bien.query.get_or_404(id)
-    
+    bien = db.get_or_404(Bien, id)
+
     if bien.user_id != current_user.id:
         flash('Accès non autorisé', 'danger')
         return redirect(url_for('index'))
-    
+
     if request.method == 'POST':
         try:
-            bien.titre = request.form.get('titre')
-            bien.description = request.form.get('description')
-            bien.type_bien = request.form.get('type_bien')
-            bien.statut = request.form.get('statut')
-            bien.prix = float(request.form.get('prix'))
-            bien.latitude = float(request.form.get('latitude'))
-            bien.longitude = float(request.form.get('longitude'))
-            bien.valide = False  # Le bien doit être revalidé après modification
-            
+            for champ, valeur in lire_formulaire_bien(request.form).items():
+                setattr(bien, champ, valeur)
+            bien.reinitialiser_audit()
             db.session.commit()
-            flash('Bien modifié avec succès ! En attente de validation.', 'success')
+            flash('Bien modifié avec succès ! Il doit être de nouveau audité et validé.', 'success')
             return redirect(url_for('cooperateur_dashboard'))
-        except Exception as e:
+        except FormulaireInvalide as e:
             db.session.rollback()
+            flash(str(e), 'danger')
+        except SQLAlchemyError:
+            db.session.rollback()
+            app.logger.exception('Échec de la modification du bien %s', id)
             flash('Une erreur est survenue lors de la modification du bien', 'danger')
-    
-    return render_template('modifier_bien.html', bien=bien)
 
-@app.route('/supprimer_bien/<int:id>')
+    return render_template('modifier_bien.html', bien=bien, valeurs=request.form or bien.to_dict())
+
+
+@app.route('/supprimer_bien/<int:id>', methods=['POST'])
 @login_required
 @role_required('cooperateur')
 def supprimer_bien(id):
-    bien = Bien.query.get_or_404(id)
-    
+    bien = db.get_or_404(Bien, id)
+
     if bien.user_id != current_user.id:
         flash('Accès non autorisé', 'danger')
         return redirect(url_for('index'))
-    
-    try:
-        db.session.delete(bien)
-        db.session.commit()
-        flash('Bien supprimé avec succès', 'success')
-    except Exception as e:
-        db.session.rollback()
-        flash('Une erreur est survenue lors de la suppression du bien', 'danger')
-    
+
+    fichiers = [m.url for m in bien.medias]
+    db.session.delete(bien)
+    db.session.commit()
+    supprimer_fichiers(fichiers)
+    flash('Bien supprimé avec succès', 'success')
     return redirect(url_for('cooperateur_dashboard'))
+
+
+@app.route('/auditer_bien/<int:id>', methods=['POST'])
+@login_required
+@role_required('admin')
+def auditer_bien(id):
+    """Renseigne le passeport foncier d'un bien (notaire, géomètre, bornage, non-litige, score)."""
+    bien = db.get_or_404(Bien, id)
+    try:
+        for champ, valeur in lire_formulaire_audit(request.form).items():
+            setattr(bien, champ, valeur)
+        db.session.commit()
+        flash('Passeport foncier mis à jour', 'success')
+    except FormulaireInvalide as e:
+        db.session.rollback()
+        flash(str(e), 'danger')
+    return redirect(url_for('voir_bien', id=id))
+
 
 @app.route('/valider_bien/<int:id>', methods=['POST'])
 @login_required
 @role_required('admin')
 def valider_bien(id):
-    bien = Bien.query.get_or_404(id)
+    bien = db.get_or_404(Bien, id)
     try:
         bien.valide = True
         db.session.commit()
         flash('Bien validé avec succès', 'success')
-    except Exception as e:
+    except SQLAlchemyError:
         db.session.rollback()
+        app.logger.exception('Échec de %s', request.path)
         flash('Une erreur est survenue lors de la validation du bien', 'danger')
-    
+
     return redirect(url_for('admin_dashboard'))
 
 @app.route('/voir_bien/<int:id>')
 def voir_bien(id):
-    bien = Bien.query.get_or_404(id)
-    if not bien.valide and not (current_user.is_authenticated and 
-                              (current_user.is_admin or 
+    bien = db.get_or_404(Bien, id)
+    if not bien.valide and not (current_user.is_authenticated and
+                              (current_user.is_admin or
                                (current_user.is_cooperateur and bien.user_id == current_user.id))):
         flash('Ce bien n\'est pas disponible', 'danger')
         return redirect(url_for('index'))
-    
+
     is_favori = False
     if current_user.is_authenticated:
         is_favori = Favori.query.filter_by(user_id=current_user.id, bien_id=bien.id).first() is not None
@@ -519,45 +576,48 @@ def logout():
 
 @app.route('/api/biens')
 def api_biens():
-    biens = Bien.query.filter_by(valide=True).all()
+    biens = (
+        Bien.query.filter_by(valide=True)
+        .options(joinedload(Bien.proprietaire), selectinload(Bien.medias))
+        .all()
+    )
     return jsonify([bien.to_dict() for bien in biens])
 
 @app.route('/create_admin', methods=['GET', 'POST'])
 def create_admin():
+    # Réservé au développement : en production, passer par `flask create-admin`
+    if not app.debug:
+        abort(404)
+
     # Vérifier si un admin existe déjà
     if Utilisateur.query.filter_by(role='admin').first():
         flash('Un compte administrateur existe déjà. Veuillez vous connecter.', 'warning')
         return redirect(url_for('login'))
 
     if request.method == 'POST':
-        nom = request.form.get('nom')
-        email = request.form.get('email')
+        nom = (request.form.get('nom') or '').strip()
+        email = email_normalise(request.form.get('email'))
         password = request.form.get('password')
         confirm_password = request.form.get('confirm_password')
-        
+
         # Validation des champs
         if not all([nom, email, password, confirm_password]):
-            flash('Tous les champs sont requis', 'danger')
+            flash('Tous les champs sont requis, avec un email valide', 'danger')
             return redirect(url_for('create_admin'))
-        
-        # Validation de l'email
-        if not '@' in email or not '.' in email:
-            flash('Veuillez entrer une adresse email valide', 'danger')
-            return redirect(url_for('create_admin'))
-        
+
         if Utilisateur.query.filter_by(email=email).first():
             flash('Cet email est déjà utilisé', 'danger')
             return redirect(url_for('create_admin'))
-        
+
         # Validation du mot de passe
         if len(password) < 8:
             flash('Le mot de passe doit contenir au moins 8 caractères', 'danger')
             return redirect(url_for('create_admin'))
-        
+
         if password != confirm_password:
             flash('Les mots de passe ne correspondent pas', 'danger')
             return redirect(url_for('create_admin'))
-        
+
         try:
             admin = Utilisateur(nom=nom, email=email, role='admin')
             admin.set_password(password)
@@ -565,10 +625,11 @@ def create_admin():
             db.session.commit()
             flash('Compte administrateur créé avec succès ! Vous pouvez maintenant vous connecter.', 'success')
             return redirect(url_for('login'))
-        except Exception as e:
+        except SQLAlchemyError:
             db.session.rollback()
+            app.logger.exception('Échec de %s', request.path)
             flash('Une erreur est survenue lors de la création du compte', 'danger')
-    
+
     return render_template('create_admin.html')
 
 @app.route('/uploads/<filename>')
@@ -579,43 +640,43 @@ def uploaded_file(filename):
 @login_required
 @role_required('cooperateur')
 def ajouter_media(bien_id):
-    bien = Bien.query.get_or_404(bien_id)
-    
+    bien = db.get_or_404(Bien, bien_id)
+
     if bien.user_id != current_user.id:
         flash('Accès non autorisé', 'danger')
         return redirect(url_for('index'))
-    
-    if 'media' not in request.files:
+
+    fichier = request.files.get('media')
+    if not fichier or not fichier.filename:
         flash('Aucun fichier sélectionné', 'danger')
         return redirect(url_for('modifier_bien', id=bien_id))
-    
-    file = request.files['media']
-    if file.filename == '':
-        flash('Aucun fichier sélectionné', 'danger')
+
+    try:
+        nom, type_media = enregistrer_media(fichier)
+    except FormulaireInvalide as e:
+        flash(str(e), 'danger')
         return redirect(url_for('modifier_bien', id=bien_id))
-    
-    if file and allowed_file(file.filename):
-        filename, media_type = save_optimized_media(file, app.config['UPLOAD_FOLDER'])
-        media = Media(type=media_type, url=filename, bien_id=bien_id)
-        
-        try:
-            db.session.add(media)
-            db.session.commit()
-            flash('Média ajouté et optimisé avec succès', 'success')
-        except Exception as e:
-            db.session.rollback()
-            flash('Une erreur est survenue lors de l\'ajout du média', 'danger')
-    
+
+    try:
+        db.session.add(Media(type=type_media, url=nom, bien_id=bien_id))
+        db.session.commit()
+        flash('Média ajouté et optimisé avec succès', 'success')
+    except SQLAlchemyError:
+        db.session.rollback()
+        supprimer_fichiers([nom])
+        app.logger.exception("Échec de l'ajout d'un média au bien %s", bien_id)
+        flash("Une erreur est survenue lors de l'ajout du média", 'danger')
+
     return redirect(url_for('modifier_bien', id=bien_id))
 
 @app.route('/api/favori/<int:bien_id>', methods=['POST'])
 def toggle_favori(bien_id):
     if not current_user.is_authenticated:
         return jsonify({'success': False, 'message': 'Veuillez vous connecter pour enregistrer ce bien dans vos favoris.', 'login_required': True}), 401
-    
-    bien = Bien.query.get_or_404(bien_id)
+
+    db.first_or_404(db.select(Bien).filter_by(id=bien_id, valide=True))
     fav = Favori.query.filter_by(user_id=current_user.id, bien_id=bien_id).first()
-    
+
     if fav:
         db.session.delete(fav)
         db.session.commit()
@@ -624,24 +685,27 @@ def toggle_favori(bien_id):
     else:
         fav = Favori(user_id=current_user.id, bien_id=bien_id)
         db.session.add(fav)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:  # double clic : le favori existe déjà
+            db.session.rollback()
         is_favori = True
         message = 'Bien ajouté à vos favoris'
-    
+
     total = Favori.query.filter_by(user_id=current_user.id).count()
     return jsonify({'success': True, 'is_favori': is_favori, 'count': total, 'message': message})
 
 @app.route('/demande_visite/<int:bien_id>', methods=['POST'])
 def planifier_visite(bien_id):
-    bien = Bien.query.get_or_404(bien_id)
+    db.first_or_404(db.select(Bien).filter_by(id=bien_id, valide=True))
     nom = request.form.get('nom', '').strip()
-    email = request.form.get('email', '').strip()
+    email = email_normalise(request.form.get('email'))
     telephone = request.form.get('telephone', '').strip()
     date_visite_str = request.form.get('date_visite', '').strip()
     message = request.form.get('message', '').strip()
 
     if not all([nom, email, telephone, date_visite_str]):
-        flash('Veuillez renseigner tous les champs obligatoires.', 'danger')
+        flash('Veuillez renseigner tous les champs obligatoires, avec un email valide.', 'danger')
         return redirect(url_for('voir_bien', id=bien_id))
 
     try:
@@ -649,8 +713,15 @@ def planifier_visite(bien_id):
             date_visite = datetime.strptime(date_visite_str, '%Y-%m-%dT%H:%M')
         else:
             date_visite = datetime.strptime(date_visite_str, '%Y-%m-%d')
-    except Exception:
+    except ValueError:
         flash('Format de date invalide pour la visite.', 'danger')
+        return redirect(url_for('voir_bien', id=bien_id))
+
+    if date_visite.date() < utcnow().date():
+        flash('La date de visite doit être à venir.', 'danger')
+        return redirect(url_for('voir_bien', id=bien_id))
+    if len(nom) > 100 or len(telephone) > 30 or len(message) > 5000:
+        flash('Nom, téléphone ou message trop long.', 'danger')
         return redirect(url_for('voir_bien', id=bien_id))
 
     demande = DemandeVisite(
@@ -666,8 +737,9 @@ def planifier_visite(bien_id):
         db.session.add(demande)
         db.session.commit()
         flash('Votre demande de visite a bien été transmise ! L\'agent ou propriétaire vous recontactera très vite.', 'success')
-    except Exception as e:
+    except SQLAlchemyError:
         db.session.rollback()
+        app.logger.exception('Échec de %s', request.path)
         flash('Erreur lors de l\'enregistrement de votre demande.', 'danger')
 
     return redirect(url_for('voir_bien', id=bien_id))
@@ -677,14 +749,14 @@ def planifier_visite(bien_id):
 def certifier_bien(bien_id):
     if current_user.role != 'admin':
         return jsonify({'success': False, 'message': 'Accès non autorisé'}), 403
-    
-    bien = Bien.query.get_or_404(bien_id)
+
+    bien = db.get_or_404(Bien, bien_id)
     bien.titre_certifie = not bien.titre_certifie
     db.session.commit()
-    
+
     status_text = "certifié" if bien.titre_certifie else "non certifié"
     return jsonify({
-        'success': True, 
+        'success': True,
         'titre_certifie': bien.titre_certifie,
         'message': f'Le bien #{bien.id} est maintenant {status_text}.'
     })
@@ -692,125 +764,116 @@ def certifier_bien(bien_id):
 @app.route('/api/demande_visite/<int:demande_id>/statut', methods=['POST'])
 @login_required
 def changer_statut_visite(demande_id):
-    demande = DemandeVisite.query.get_or_404(demande_id)
+    demande = db.get_or_404(DemandeVisite, demande_id)
     bien = demande.bien
-    
+
     if current_user.role != 'admin' and bien.user_id != current_user.id:
         return jsonify({'success': False, 'message': 'Accès non autorisé'}), 403
-    
-    data = request.get_json() or {}
+
+    data = request.get_json(silent=True) or {}
     nouveau_statut = data.get('statut')
     if nouveau_statut in ('confirmee', 'annulee', 'en_attente'):
         demande.statut = nouveau_statut
         db.session.commit()
         return jsonify({'success': True, 'statut': demande.statut, 'message': 'Statut de visite mis à jour'})
-    
+
     return jsonify({'success': False, 'message': 'Statut invalide'}), 400
 
 
-@app.route('/supprimer_media/<int:media_id>')
+@app.route('/supprimer_media/<int:media_id>', methods=['POST'])
 @login_required
 @role_required('cooperateur')
 def supprimer_media(media_id):
-    media = Media.query.get_or_404(media_id)
+    media = db.get_or_404(Media, media_id)
     bien = media.bien
-    
+
     if bien.user_id != current_user.id:
         flash('Accès non autorisé', 'danger')
         return redirect(url_for('index'))
-    
-    try:
-        # Supprimer le fichier physique
-        file_path = os.path.join(app.config['UPLOAD_FOLDER'], media.url)
-        if os.path.exists(file_path):
-            os.remove(file_path)
-        
-        db.session.delete(media)
-        db.session.commit()
-        flash('Média supprimé avec succès', 'success')
-    except Exception as e:
-        db.session.rollback()
-        flash('Une erreur est survenue lors de la suppression du média', 'danger')
-    
-    return redirect(url_for('modifier_bien', id=bien.id))
+
+    nom, bien_id = media.url, bien.id
+    db.session.delete(media)
+    db.session.commit()
+    supprimer_fichiers([nom])
+    flash('Média supprimé avec succès', 'success')
+    return redirect(url_for('modifier_bien', id=bien_id))
 
 @app.route('/api/changer_role', methods=['POST'])
 @login_required
 def changer_role():
     if current_user.role != 'admin':
         return jsonify({'success': False, 'message': 'Accès non autorisé'}), 403
-    
-    data = request.get_json()
+
+    data = request.get_json(silent=True) or {}
     user_id = data.get('user_id')
     new_role = data.get('role')
-    
+
     if not user_id or not new_role:
         return jsonify({'success': False, 'message': 'Données manquantes'}), 400
-    
-    if new_role not in ['admin', 'cooperateur', 'client']:
+
+    if new_role not in ROLES:
         return jsonify({'success': False, 'message': 'Rôle invalide'}), 400
-    
-    user = Utilisateur.query.get(user_id)
+
+    user = db.session.get(Utilisateur, user_id)
     if not user:
         return jsonify({'success': False, 'message': 'Utilisateur non trouvé'}), 404
-    
+
+    if user.id == current_user.id:
+        return jsonify({'success': False, 'message': 'Vous ne pouvez pas modifier votre propre rôle'}), 400
+
     try:
         user.role = new_role
         db.session.commit()
         return jsonify({'success': True, 'message': 'Rôle mis à jour avec succès'})
-    except Exception as e:
+    except SQLAlchemyError:
         db.session.rollback()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        app.logger.exception('Échec de %s', request.path)
+        return jsonify({'success': False, 'message': 'Erreur interne'}), 500
 
 @app.route('/api/supprimer_utilisateur/<int:user_id>', methods=['DELETE'])
 @login_required
 def supprimer_utilisateur(user_id):
     if current_user.role != 'admin':
         return jsonify({'success': False, 'message': 'Accès non autorisé'}), 403
-    
-    user = Utilisateur.query.get(user_id)
+
+    user = db.session.get(Utilisateur, user_id)
     if not user:
         return jsonify({'success': False, 'message': 'Utilisateur non trouvé'}), 404
-    
+
     if user.id == current_user.id:
         return jsonify({'success': False, 'message': 'Vous ne pouvez pas supprimer votre propre compte'}), 400
-    
+
+    fichiers = [m.url for b in user.biens for m in b.medias]
     try:
         db.session.delete(user)
         db.session.commit()
+        supprimer_fichiers(fichiers)
         return jsonify({'success': True, 'message': 'Utilisateur supprimé avec succès'})
-    except Exception as e:
+    except SQLAlchemyError:
         db.session.rollback()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        app.logger.exception('Échec de %s', request.path)
+        return jsonify({'success': False, 'message': 'Erreur interne'}), 500
 
 @app.route('/api/supprimer_bien/<int:bien_id>', methods=['DELETE'])
 @login_required
 def supprimer_bien_api(bien_id):
     if current_user.role != 'admin':
         return jsonify({'success': False, 'message': 'Accès non autorisé'}), 403
-    
-    bien = Bien.query.get(bien_id)
+
+    bien = db.session.get(Bien, bien_id)
     if not bien:
         return jsonify({'success': False, 'message': 'Bien non trouvé'}), 404
-    
+
+    fichiers = [m.url for m in bien.medias]
     try:
-        # Supprimer les médias associés
-        for media in bien.medias:
-            if media.url:
-                try:
-                    os.remove(os.path.join(app.config['UPLOAD_FOLDER'], media.url))
-                except:
-                    pass
-            db.session.delete(media)
-        
         db.session.delete(bien)
         db.session.commit()
+        supprimer_fichiers(fichiers)
         return jsonify({'success': True, 'message': 'Bien supprimé avec succès'})
-    except Exception as e:
+    except SQLAlchemyError:
         db.session.rollback()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        app.logger.exception('Échec de %s', request.path)
+        return jsonify({'success': False, 'message': 'Erreur interne'}), 500
 
 if __name__ == '__main__':
-    with app.app_context():
-        db.create_all()
-    app.run(debug=True)
+    app.run(host='127.0.0.1', port=int(os.environ.get('PORT', 5000)))

@@ -16,6 +16,7 @@
 
         <!-- Formulaire -->
         <form method="POST" id="registerForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <!-- Nom complet -->
             <div class="mb-3">
                 <label for="nom" class="form-label small fw-bold text-dark mb-1">Nom complet ou Raison Sociale *</label>
@@ -77,7 +78,7 @@
                 <div class="auth-field-row">
                     <i class="fa-solid fa-lock" style="color: var(--color-gold);"></i>
                     <input type="password" class="auth-field-control" id="password" name="password" 
-                           placeholder="Au moins 6 caractères" required minlength="6">
+                           placeholder="Au moins 8 caractères" required minlength="8">
                     <button type="button" class="btn btn-link text-muted p-0 border-0" id="togglePasswordBtn">
                         <i class="fa-regular fa-eye" id="togglePasswordIcon"></i>
                     </button>

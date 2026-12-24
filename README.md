@@ -59,61 +59,69 @@ Chaque parcelle ou domaine répertorié dispose d'un **Passeport Foncier Sécuri
 
 ## 🚀 Démarrage Rapide
 
-### Option 1 : Avec Docker (Recommandé en Production)
+### Option 1 : Docker (recommandé)
 
 ```bash
-# 1. Cloner le dépôt
 git clone https://github.com/zorbeur/gestion_fonciere.git
 cd gestion_fonciere
-
-# 2. Configurer les variables d'environnement
-cp .env.example .env
-
-# 3. Lancer avec Docker Compose
-docker-compose up -d --build
+cp .env.example .env     # renseigner SECRET_KEY, MYSQL_PASSWORD, ADMIN_EMAIL, ADMIN_PASSWORD
+docker compose up -d --build
 ```
-L'application sera accessible sur `http://localhost:5000`.
 
----
+L'application est servie sur `http://localhost:5000` (port modifiable via `PORT`). Au démarrage, le conteneur `web` attend MySQL, applique les migrations, crée l'administrateur puis lance Gunicorn.
 
-### Option 2 : Installation Locale (Python / Virtualenv)
-
-#### Prérequis
-* Python 3.10+
-* MySQL 8.0+
+| Service | Image | Persistance |
+| :--- | :--- | :--- |
+| `web` | Python 3.13 / Gunicorn, utilisateur non-root | volume `uploads_data` |
+| `db` | MySQL 8.4 LTS, non exposé sur l'hôte | volume `db_data` |
 
 ```bash
-# 1. Cloner le projet
-git clone https://github.com/zorbeur/gestion_fonciere.git
-cd gestion_fonciere
+docker compose logs -f web                      # journaux
+docker compose exec web flask create-admin      # ajouter un administrateur
+docker compose exec db sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"'
+docker compose down                             # arrêt (ajouter -v EFFACE les données)
+```
 
-# 2. Créer et activer l'environnement virtuel
-python -m venv venv
-# Sur Windows :
-.\venv\Scripts\activate
-# Sur Linux / macOS :
-source venv/bin/activate
+`MYSQL_PASSWORD` n'est pris en compte qu'à la création du volume `db_data` : le modifier ensuite dans `.env` ne change pas le mot de passe en base.
 
-# 3. Installer les dépendances
-pip install -r requirements.txt
+**En production** : placer un reverse proxy TLS (Caddy, Traefik, Nginx) devant le port 5000, passer `SESSION_COOKIE_SECURE=true` et laisser `DEMO_MODE=false`.
 
-# 4. Configurer le fichier .env
-cp .env.example .env
-# Ajuster les paramètres MySQL dans .env (DB_USER, DB_PASSWORD, DB_NAME=mop)
+### Option 2 : Installation locale (Python 3.10+, MySQL 8+)
 
-# 5. Démarrer l'application
-python app.py
+```bash
+python -m venv venv && source venv/bin/activate   # Windows : .\venv\Scripts\activate
+pip install -r requirements-dev.txt
+cp .env.example .env                              # DEBUG=true en développement
+flask db upgrade
+flask create-admin
+flask run --debug
+```
+
+### Base existante
+
+Si les tables ont été créées par une version antérieure (`db.create_all()`), faire une sauvegarde puis rattacher la base aux migrations :
+
+```bash
+flask db stamp 5ce0759d58bf && flask db upgrade
+```
+
+### Tests
+
+```bash
+pytest      # SQLite en mémoire, aucun service requis
 ```
 
 ---
 
 ## 🔑 Comptes de Démonstration
 
+Avec `DEMO_MODE=true`, 12 biens **fictifs** et 3 comptes sont chargés (ou via `flask seed-demo`). Les mots de passe étant publics, ne jamais activer ce mode en production.
+
 | Rôle | Email | Mot de passe |
 | :--- | :--- | :--- |
-| **Administrateur** (Supervision BI & Cadastre) | `admin@example.com` | `Passer123` |
-| **Coopérateur Foncier** (Mandataire / Dépôt) | `cooperateur@gmail.com` | `Passer123` |
-| **Client / Diaspora** (Sélection & Visites) | `dieynaba.coly695@gmail.com` | `Passer123` |
+| **Administrateur** | `admin@example.com` | `Passer123` |
+| **Coopérateur Foncier** | `cooperateur@example.com` | `Passer123` |
+| **Client / Diaspora** | `client@example.com` | `Passer123` |
 
 ---
 

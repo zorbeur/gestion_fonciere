@@ -174,7 +174,7 @@
                     </div>
                 </div>
                 <div class="h3 font-display fw-bold mb-0" style="color: var(--color-gold);">{{ stats.score_securite_moyen }}<small class="fs-6 text-muted">/100</small></div>
-                <div class="small text-muted mt-1 fw-semibold">{{ stats.taux_certification }}% Titres Inattaquables</div>
+                <div class="small text-muted mt-1 fw-semibold">{{ stats.taux_certification }}% titres certifiés</div>
             </div>
         </div>
 
@@ -188,7 +188,7 @@
                     </div>
                 </div>
                 <div class="h3 font-display fw-bold text-dark mb-0">{{ stats.bornages_count }}<small class="fs-6 text-muted">/{{ stats.total_biens }}</small></div>
-                <div class="small text-success mt-1 fw-bold"><i class="fa-solid fa-shield-check me-1"></i> Bornages conformes</div>
+                <div class="small text-success mt-1 fw-bold"><i class="fa-solid fa-shield-halved me-1"></i> Bornages conformes</div>
             </div>
         </div>
 
@@ -260,12 +260,12 @@
         <div class="d-flex flex-wrap align-items-center justify-content-between mb-3 pb-2 border-bottom gap-2">
             <div>
                 <h5 class="h6 font-display fw-bold text-dark mb-0">
-                    <i class="fa-solid fa-arrow-trend-up me-2" style="color: var(--color-gold);"></i> Évolution Historique du Portefeuille & Flux d'Actifs (Simulation 2021-2026)
+                    <i class="fa-solid fa-arrow-trend-up me-2" style="color: var(--color-gold);"></i> Évolution Historique du Portefeuille & Flux d'Actifs ({{ stats.years[0] }}-{{ stats.years[-1] }})
                 </h5>
                 <span class="small text-muted">Progression annuelle des mises en registre et des valorisations foncières globales (en Milliards FCFA).</span>
             </div>
             <div class="d-flex gap-2">
-                <span class="badge px-3 py-1 font-monospace" style="background: var(--color-basalt); color: var(--color-gold);">5 ans de données réelles</span>
+                <span class="badge px-3 py-1 font-monospace" style="background: var(--color-basalt); color: var(--color-gold);">{{ stats.years|length }} derniers exercices</span>
             </div>
         </div>
         <div style="height: 280px;">
@@ -321,7 +321,7 @@
                                         </a>
                                     </div>
                                     <div class="small text-muted font-monospace">
-                                        N° Titre : <strong style="color: var(--color-gold);">{{ bien.numero_titre or 'TF-DKR-000' }}</strong>
+                                        N° Titre : <strong style="color: var(--color-gold);">{{ bien.numero_titre or 'Non renseigné' }}</strong>
                                     </div>
                                 </td>
                                 <td>
@@ -335,25 +335,25 @@
                                 </td>
                                 <td>
                                     <div class="fw-bold text-dark">{{ "{:,.0f}".format(bien.prix).replace(',', ' ') }} FCFA</div>
-                                    <div class="small text-muted">{{ bien.superficie|round|int }} m² ({{ "{:,.0f}".format(bien.prix / (bien.superficie or 1)).replace(',', ' ') }} F/m²)</div>
+                                    <div class="small text-muted">{{ (bien.superficie or 0)|round|int }} m² ({{ "{:,.0f}".format(bien.prix / (bien.superficie or 1)).replace(',', ' ') }} F/m²)</div>
                                 </td>
                                 <td>
-                                    {% if bien.score_securite >= 95 %}
-                                        <span class="badge badge-grade-aplus rounded-pill px-3 py-1">Grade A+ ({{ bien.score_securite }}/100)</span>
-                                    {% elif bien.score_securite >= 88 %}
-                                        <span class="badge badge-grade-a rounded-pill px-3 py-1">Grade A ({{ bien.score_securite }}/100)</span>
-                                    {% elif bien.score_securite >= 80 %}
-                                        <span class="badge badge-grade-b rounded-pill px-3 py-1">Grade B ({{ bien.score_securite }}/100)</span>
+                                    {% if (bien.score_securite or 0) >= 95 %}
+                                        <span class="badge badge-grade-aplus rounded-pill px-3 py-1">Grade A+ ({{ bien.score_securite or 0 }}/100)</span>
+                                    {% elif (bien.score_securite or 0) >= 88 %}
+                                        <span class="badge badge-grade-a rounded-pill px-3 py-1">Grade A ({{ bien.score_securite or 0 }}/100)</span>
+                                    {% elif (bien.score_securite or 0) >= 80 %}
+                                        <span class="badge badge-grade-b rounded-pill px-3 py-1">Grade B ({{ bien.score_securite or 0 }}/100)</span>
                                     {% else %}
-                                        <span class="badge badge-grade-c rounded-pill px-3 py-1">Grade C ({{ bien.score_securite }}/100)</span>
+                                        <span class="badge badge-grade-c rounded-pill px-3 py-1">Grade C ({{ bien.score_securite or 0 }}/100)</span>
                                     {% endif %}
                                 </td>
                                 <td>
-                                    <div class="small fw-semibold text-dark text-truncate" style="max-width: 200px;" title="{{ bien.audit_notaire }}">
-                                        <i class="fa-solid fa-award me-1" style="color: var(--color-gold);"></i> {{ bien.audit_notaire }}
+                                    <div class="small fw-semibold text-dark text-truncate" style="max-width: 200px;" title="{{ bien.audit_notaire or 'Non renseigné' }}">
+                                        <i class="fa-solid fa-award me-1" style="color: var(--color-gold);"></i> {{ bien.audit_notaire or 'Non renseigné' }}
                                     </div>
-                                    <div class="small text-muted text-truncate" style="max-width: 200px;" title="{{ bien.audit_geometre }}">
-                                        <i class="fa-solid fa-compass-drafting me-1"></i> {{ bien.audit_geometre }}
+                                    <div class="small text-muted text-truncate" style="max-width: 200px;" title="{{ bien.audit_geometre or 'Non renseigné' }}">
+                                        <i class="fa-solid fa-compass-drafting me-1"></i> {{ bien.audit_geometre or 'Non renseigné' }}
                                     </div>
                                 </td>
                                 <td class="text-end pe-3">
@@ -367,6 +367,7 @@
                                         <!-- Validation si en attente -->
                                         {% if not bien.valide %}
                                         <form method="POST" action="{{ url_for('valider_bien', id=bien.id) }}" class="d-inline">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                             <button type="submit" class="btn btn-outline-success rounded-pill px-2 py-1 me-1" title="Approuver la mise en ligne">
                                                 <i class="fa-solid fa-check"></i>
                                             </button>
@@ -448,7 +449,7 @@
 
 {% block extra_js %}
 <!-- Chart.js CDN -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.js"></script>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -463,7 +464,7 @@ document.addEventListener('DOMContentLoaded', function() {
             labels: regimesLabels,
             datasets: [{
                 data: regimesData,
-                backgroundColor: ['#c59b53', '#0b4f44', '#1e3a8a', '#d97706', '#64748b'],
+                backgroundColor: ['#c59b53', '#0b4f44', '#1e3a8a', '#7c3aed', '#d97706', '#64748b'],
                 borderWidth: 2,
                 borderColor: '#ffffff'
             }]
@@ -577,7 +578,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 function toggleAdminCert(bienId) {
-    fetch('/api/certifier_bien/' + bienId, {
+    apiFetch('/api/certifier_bien/' + bienId, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' }
     })
@@ -593,7 +594,7 @@ function toggleAdminCert(bienId) {
 }
 
 function changerRole(userId, newRole) {
-    fetch('/api/changer_role', {
+    apiFetch('/api/changer_role', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_id: userId, role: newRole })
@@ -610,7 +611,7 @@ function changerRole(userId, newRole) {
 
 function supprimerUtilisateur(userId) {
     if (confirm('Confirmez-vous la révocation définitive de cet utilisateur ?')) {
-        fetch('/api/supprimer_utilisateur/' + userId, {
+        apiFetch('/api/supprimer_utilisateur/' + userId, {
             method: 'DELETE'
         })
         .then(r => r.json())
@@ -626,7 +627,7 @@ function supprimerUtilisateur(userId) {
 
 function supprimerBien(bienId) {
     if (confirm('Confirmez-vous le retrait de cet actif du registre cadastral ?')) {
-        fetch('/api/supprimer_bien/' + bienId, {
+        apiFetch('/api/supprimer_bien/' + bienId, {
             method: 'DELETE'
         })
         .then(r => r.json())

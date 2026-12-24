@@ -77,7 +77,7 @@
                                     <video src="{{ url_for('uploaded_file', filename=m.url) }}" class="estate-photo"></video>
                                 {% endif %}
                             {% else %}
-                                <img src="{{ url_for('static', filename='placeholder.png') }}" class="estate-photo" alt="Pas d'image">
+                                <img src="{{ url_for('static', filename='placeholder.svg') }}" class="estate-photo" alt="Pas d'image">
                             {% endif %}
                         </div>
 
@@ -210,7 +210,7 @@
 {% block extra_js %}
 <script>
 function removeFavorite(bienId) {
-    fetch('/api/favori/' + bienId, {
+    apiFetch('/api/favori/' + bienId, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' }
     })
