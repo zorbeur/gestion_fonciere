@@ -86,6 +86,7 @@ L'application est servie sur `http://localhost:5000` (port modifiable via `PORT`
 | `redis` | Redis 8, compteurs anti-force brute | aucune |
 | `db` | MySQL 8.4 LTS, non exposé sur l'hôte | volume `db_data` |
 | `sauvegarde` | copie quotidienne de la base et des fichiers | dossier `./sauvegardes` de l'hôte |
+| `drive` | copie chiffrée vers Google Drive, facultative | volume `drive_config` (accès Google) |
 | `caddy` | HTTPS, en production seulement | volume `caddy_data` (certificats) |
 
 ```bash
@@ -144,10 +145,45 @@ docker compose run --rm restauration 2026-01-31_030000
 docker compose start web sauvegarde
 ```
 
-* **Copier ce dossier hors du serveur** (`rsync`, stockage distant) : une panne de disque emporterait sinon les données et leurs sauvegardes.
-* Il contient des données personnelles en clair : il n'est lisible que par `root`, chiffrer la copie distante.
+* **Copier ce dossier hors du serveur** : une panne de disque emporterait sinon les données et leurs sauvegardes. Voir la copie vers Google Drive ci-dessous.
+* Il contient des données personnelles en clair : il n'est lisible que par `root`.
 * `.env` n'y figure pas : le conserver séparément.
 * Sur un nouveau serveur : copier `.env` et `sauvegardes/`, lancer `docker compose up -d --build`, puis restaurer.
+
+#### Copie chiffrée vers Google Drive
+
+Chaque nouvelle sauvegarde est chiffrée sur le serveur (contenu et noms, avec rclone), envoyée, puis vérifiée. Les copies sont gardées 30 jours (`DRIVE_JOURS`), puis mises à la corbeille du Drive. Prévoir un espace d'environ 30 fois la taille d'une sauvegarde, plus la corbeille : un compte gratuit offre 15 Go.
+
+**1. Créer l'accès Google** (une fois, sur [console.cloud.google.com](https://console.cloud.google.com)) :
+
+* créer un projet et y activer **Google Drive API** ;
+* configurer l'écran de consentement OAuth : type « Externe », portée `.../auth/drive.file` seulement ;
+* **publier l'application** (« En production ») *avant* l'étape 3 : en mode « Test », l'accès expire au bout de 7 jours. Google peut demander l'adresse d'une page d'accueil et d'une politique de confidentialité ;
+* créer un identifiant client OAuth de type « Application de bureau ».
+
+**2. Renseigner `.env`** : décommenter `COMPOSE_PROFILES=drive`, remplir `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` et `DRIVE_CLE`.
+
+**3. Connecter le compte** : la commande affiche une ligne à lancer sur un ordinateur avec navigateur où [rclone](https://rclone.org/downloads/) est installé, puis attend le code obtenu.
+
+```bash
+docker compose run --rm drive-outils configurer
+docker compose up -d
+docker compose logs -f drive                   # « copiée sur Drive et vérifiée »
+docker compose run --rm drive-outils lister
+```
+
+`docker compose ps` affiche `drive` en `unhealthy` si la dernière copie a plus de 30 heures. La plateforme n'accède qu'aux fichiers qu'elle a créés, pas au reste du Drive.
+
+> **Conserver `.env` hors du serveur et hors de ce Drive** (gestionnaire de mots de passe). Sans `DRIVE_CLE`, les copies sont définitivement illisibles, et sans le même projet Google elles ne sont plus visibles par l'application.
+
+**Restaurer depuis Drive**, y compris sur un nouveau serveur : remettre `.env`, lancer `docker compose up -d --build`, refaire l'étape 3, puis :
+
+```bash
+docker compose stop web sauvegarde
+docker compose run --rm drive-outils recuperer 2026-01-31_030000
+docker compose run --rm restauration 2026-01-31_030000
+docker compose start web sauvegarde
+```
 
 #### Pièces justificatives et historique
 

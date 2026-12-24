@@ -115,7 +115,49 @@ services:
     healthcheck:
       disable: true
 
+  # Copie chiffrée des sauvegardes, activée par COMPOSE_PROFILES=drive
+  drive: &drive
+    image: rclone/rclone:1
+    profiles: ["drive"]
+    restart: unless-stopped
+    init: true
+    entrypoint: ["sh", "/drive.sh"]
+    command: ["planifier"]
+    environment:
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      DRIVE_CLE: ${DRIVE_CLE:-}
+      DRIVE_DOSSIER: ${DRIVE_DOSSIER:-Sauvegardes Gestion Fonciere}
+      DRIVE_JOURS: ${DRIVE_JOURS:-30}
+    volumes:
+      - ./docker/drive.sh:/drive.sh:ro
+      - ${SAUVEGARDE_DIR:-./sauvegardes}:/sauvegardes:ro
+      - drive_config:/config/rclone
+    healthcheck:
+      test: ["CMD", "sh", "/drive.sh", "sante"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30m  # premier envoi
+      start_interval: 5s
+    security_opt:
+      - no-new-privileges:true
+
+  # À la demande : docker compose run --rm drive-outils configurer | lister | recuperer NOM
+  drive-outils:
+    <<: *drive
+    profiles: ["outils"]
+    restart: "no"
+    command: []
+    volumes:
+      - ./docker/drive.sh:/drive.sh:ro
+      - ${SAUVEGARDE_DIR:-./sauvegardes}:/sauvegardes
+      - drive_config:/config/rclone
+    healthcheck:
+      disable: true
+
 volumes:
   db_data:
   uploads_data:
   documents_data:
+  drive_config:
