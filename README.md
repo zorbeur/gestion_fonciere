@@ -72,7 +72,7 @@ L'application est servie sur `http://localhost:5000` (port modifiable via `PORT`
 
 | Service | Image | Persistance |
 | :--- | :--- | :--- |
-| `web` | Python 3.13 / Gunicorn, utilisateur non-root | volume `uploads_data` |
+| `web` | Python 3.13 / Gunicorn, utilisateur non-root | volumes `uploads_data` (photos) et `documents_data` (pièces privées) |
 | `redis` | Redis 8, compteurs anti-force brute | aucune |
 | `db` | MySQL 8.4 LTS, non exposé sur l'hôte | volume `db_data` |
 
@@ -103,8 +103,16 @@ Les liens de confirmation durent 24 h, ceux de réinitialisation 1 h et ne serve
 | Mot de passe oublié | 3 / h par email, 20 / h par IP |
 | Inscription | 20 / h par IP |
 | Renvoi du lien de confirmation | 3 / h par compte |
+| Demande de visite | 20 / h par IP |
+| Demande d'accès à un dossier | 20 / h par compte |
 
 **En production** : placer un reverse proxy TLS (Caddy, Traefik, Nginx) devant le port 5000, passer `SESSION_COOKIE_SECURE=true`, `PUBLIC_URL=https://…` et `TRUSTED_PROXIES=1` (le proxy doit transmettre `X-Forwarded-For`, `X-Forwarded-Proto` et `X-Forwarded-Host`), restreindre le port 5000 au proxy et laisser `DEMO_MODE=false`.
+
+#### Pièces justificatives et historique
+
+Les pièces (PDF, JPG, PNG) sont stockées hors de `static/`, dans `DOCUMENTS_FOLDER`, et servies après contrôle d'accès : administration, propriétaire, puis personnes qu'il autorise tant que l'annonce est en ligne. **Sauvegarder le volume `documents_data` avec la base** : l'un sans l'autre est inexploitable.
+
+Chaque dépôt, modification, audit, validation, refus, certification, décision d'accès et consultation par un tiers est consigné dans la table `evenement`, conservée après la suppression du bien (`/admin/journal`). Elle contient des noms et des emails : prévoir une durée de conservation conforme à la loi applicable.
 
 ### Option 2 : Installation locale (Python 3.10+, MySQL 8+)
 

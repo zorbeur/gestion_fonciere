@@ -206,6 +206,22 @@ a:hover { color: var(--color-emerald-hover); text-decoration: underline; }
     .has-mobile-cta { padding-bottom: 76px; }
 }
 
+/* L'en-tête fixe ne doit pas recouvrir la cible d'une ancre */
+[id] { scroll-margin-top: 90px; }
+.tab-pane { scroll-margin-top: 180px; }
+
+/* --- Pièces et historique ------------------------------------------------------ */
+.doc-list { list-style: none; margin: 0; padding: 0; }
+.doc-list li { display: flex; align-items: flex-start; gap: .75rem; padding: .7rem 0; border-top: 1px solid var(--color-hairline); }
+.doc-list li:first-child { border-top: 0; padding-top: 0; }
+.doc-list i { color: var(--color-muted); margin-top: .25rem; }
+.doc-list form i { color: inherit; margin: 0; }
+.min-w-0 { min-width: 0; }
+.timeline { list-style: none; margin: 0 0 1rem; padding: 0; }
+.timeline li { padding: .7rem 0; border-top: 1px solid var(--color-hairline); }
+.timeline li:first-child { border-top: 0; padding-top: 0; }
+.timeline-details { white-space: pre-line; overflow-wrap: anywhere; margin-top: .25rem; }
+
 /* --- Carte -------------------------------------------------------------------- */
 #mapView { height: min(70vh, 600px); border-radius: var(--radius-lg); border: 1px solid var(--color-hairline); }
 .leaflet-container { font-family: var(--font-ui); z-index: 0; }

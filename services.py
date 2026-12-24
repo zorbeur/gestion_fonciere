@@ -73,6 +73,10 @@ def lire_formulaire_audit(form):
     }
 
 
+def lire_motif(form):
+    return _texte(form, 'motif', 'Motif du refus', 1000)
+
+
 # --- Médias ----------------------------------------------------------------
 
 def _chemin(nom_fichier):

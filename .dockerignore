@@ -11,6 +11,7 @@ venv
 .idea
 .vscode
 *.rar
+/documents
 tests
 requirements-dev.txt
 Dockerfile

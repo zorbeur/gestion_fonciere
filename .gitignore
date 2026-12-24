@@ -16,6 +16,7 @@ ENV/
 
 # Database & local state
 instance/
+/documents/
 *.sqlite3
 *.db
 

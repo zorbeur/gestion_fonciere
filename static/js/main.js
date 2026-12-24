@@ -15,3 +15,10 @@ function escapeHtml(value) {
     div.textContent = value ?? '';
     return div.innerHTML;
 }
+
+// Ouvre l'onglet désigné par l'ancre de l'URL (retour après une action, lien direct)
+document.addEventListener('DOMContentLoaded', () => {
+    if (!/^#tab-[\w-]+$/.test(location.hash)) return;
+    const onglet = document.querySelector(`[data-bs-toggle="tab"][data-bs-target="${location.hash}"]`);
+    if (onglet) bootstrap.Tab.getOrCreateInstance(onglet).show();
+});

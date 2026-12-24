@@ -1,9 +1,11 @@
 # comptes.py - Jetons signés, emails de compte et limitation des tentatives
 import hashlib
+from functools import wraps
 
-from flask import current_app, request
+from flask import current_app, flash, redirect, request, url_for
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from flask_login import current_user
 from itsdangerous import BadData, URLSafeTimedSerializer
 
 from mailer import envoyer_email, lien_public
@@ -25,6 +27,24 @@ def cle_email():
 
 def cle_email_ip():
     return f'{cle_email()}:{get_remote_address()}'
+
+
+def cle_utilisateur():
+    return f'utilisateur:{current_user.id}' if current_user.is_authenticated else get_remote_address()
+
+
+# --- Contrôle des rôles ---------------------------------------------------------
+
+def role_required(role):
+    def decorator(f):
+        @wraps(f)
+        def decorated_function(*args, **kwargs):
+            if not current_user.is_authenticated or current_user.role != role:
+                flash('Accès non autorisé', 'danger')
+                return redirect(url_for('login'))
+            return f(*args, **kwargs)
+        return decorated_function
+    return decorator
 
 
 # --- Jetons -------------------------------------------------------------------

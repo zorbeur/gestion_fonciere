@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_composants.html" import grade, prix with context %}
+{% from "_composants.html" import etat_bien, grade, ligne_document, liste_evenements, prix with context %}
 
 {% block title %}{{ bien.titre }} - Gestion Foncière{% endblock %}
 
@@ -25,7 +25,7 @@
             <p>{{ bien.ville }}, {{ bien.pays }}</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            {% if not bien.valide %}<span class="tag tag-wait"><i class="fa-regular fa-clock"></i> En attente de validation</span>{% endif %}
+            {% if not bien.valide %}{{ etat_bien(bien) }}{% endif %}
             {% if bien.titre_certifie %}<span class="tag tag-ok"><i class="fa-solid fa-shield-halved"></i> Titre vérifié</span>{% endif %}
             {{ grade(bien.score_securite) }}
         </div>
@@ -86,7 +86,7 @@
             <section class="panel">
                 <h2 class="mb-1">Vérifications du titre</h2>
                 <p class="text-muted mb-3">
-                    {% if bien.score_securite %}Indice de vigilance : <strong class="text-dark num">{{ bien.score_securite }}/100</strong>.{% else %}Ce dossier n'a pas encore été audité.{% endif %}
+                    {% if bien.score_securite %}Indice de vigilance : <strong class="text-dark num">{{ bien.score_securite }}/100</strong>.{% if dernier_audit %} Dernière vérification le {{ dernier_audit.date.strftime('%d/%m/%Y') }}.{% endif %}{% else %}Ce dossier n'a pas encore été audité.{% endif %}
                 </p>
                 {% set piliers = [
                     ('Notaire', bien.audit_notaire, bien.audit_notaire, 'Chaîne de propriété et droits réels vérifiés auprès de la conservation foncière.'),
@@ -103,6 +103,40 @@
                     {% endfor %}
                 </ul>
             </section>
+
+            {% if bien.documents or est_proprietaire or est_admin %}
+            <section class="panel" id="pieces">
+                <h2>Pièces du dossier</h2>
+                {% if consultable %}
+                {% if bien.documents %}
+                <ul class="doc-list">
+                    {% for document in bien.documents %}
+                    <li><i class="fa-regular fa-file-lines" aria-hidden="true"></i>{{ ligne_document(document) }}</li>
+                    {% endfor %}
+                </ul>
+                {% if not est_proprietaire and not est_admin %}<p class="small text-muted mt-3 mb-0">Vos consultations sont enregistrées et visibles par le propriétaire.</p>{% endif %}
+                {% else %}
+                <p class="text-muted mb-0">Aucune pièce déposée.</p>
+                {% endif %}
+                {% if est_proprietaire %}<a href="{{ url_for('modifier_bien', id=bien.id, _anchor='pieces') }}" class="btn btn-quiet mt-3">Gérer les pièces</a>{% endif %}
+                {% else %}
+                <p>Le propriétaire a déposé : {{ bien.documents|map(attribute='type_label')|unique|join(', ') }}. Ces pièces sont privées et consultables avec son accord.</p>
+                {% if not current_user.is_authenticated %}
+                <a href="{{ url_for('login', next=url_for('voir_bien', id=bien.id)) }}" class="btn btn-quiet">Se connecter pour demander l'accès</a>
+                {% elif acces and acces.statut == 'en_attente' %}
+                <span class="tag tag-wait"><i class="fa-regular fa-clock"></i> Demande envoyée le {{ acces.date_demande.strftime('%d/%m/%Y') }}</span>
+                {% elif acces %}
+                <span class="tag tag-ko"><i class="fa-solid fa-lock"></i> Accès refusé par le propriétaire</span>
+                {% else %}
+                <form method="POST" action="{{ url_for('dossiers.demander_acces', bien_id=bien.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-quiet">Demander l'accès au dossier</button>
+                    <div class="form-text">Votre nom et votre email seront transmis au propriétaire.</div>
+                </form>
+                {% endif %}
+                {% endif %}
+            </section>
+            {% endif %}
 
             {% if bien.statut == 'vente' %}
             <section class="panel">
@@ -124,8 +158,11 @@
             </section>
 
             {% if est_admin or est_proprietaire %}
-            <section class="panel">
+            <section class="panel" id="gestion">
                 <h2>Gérer cette annonce</h2>
+                {% if bien.etat == 'refuse' %}
+                <div class="alert alert-warning"><strong>Annonce à corriger</strong><div style="white-space: pre-line;">{{ bien.motif_refus }}</div></div>
+                {% endif %}
                 <div class="d-flex flex-wrap gap-2">
                     {% if est_admin %}
                     {% if not bien.valide %}
@@ -157,6 +194,24 @@
                     <div class="col-md-3"><label class="form-label" for="auditScore">Indice sur 100</label><input type="number" class="form-control" id="auditScore" name="score_securite" min="0" max="100" required value="{{ bien.score_securite or 0 }}"></div>
                     <div class="col-md-4"><button type="submit" class="btn btn-primary w-100" style="min-height: 44px;">Enregistrer l'audit</button></div>
                 </form>
+
+                <form method="POST" action="{{ url_for('dossiers.refuser', bien_id=bien.id) }}" class="border-top mt-4 pt-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label class="form-label" for="motif">{{ "Retirer l'annonce et demander une correction" if bien.valide else "Refuser l'annonce" }}</label>
+                    <textarea class="form-control" id="motif" name="motif" rows="3" maxlength="1000" required aria-describedby="motifAide"></textarea>
+                    <div class="form-text" id="motifAide">Ce motif est envoyé au propriétaire, qui pourra corriger puis renvoyer son annonce.</div>
+                    <button type="submit" class="btn btn-quiet btn-quiet-danger mt-2">{{ "Retirer et demander une correction" if bien.valide else "Refuser avec ce motif" }}</button>
+                </form>
+                {% endif %}
+            </section>
+
+            <section class="panel" id="historique">
+                <h2>Historique du dossier</h2>
+                {% if evenements %}
+                {{ liste_evenements(evenements) }}
+                {% if est_admin %}<a href="{{ url_for('dossiers.journal', bien=bien.id) }}">Voir tout l'historique</a>{% endif %}
+                {% else %}
+                <p class="text-muted mb-0">Aucune action enregistrée pour le moment.</p>
                 {% endif %}
             </section>
             {% endif %}

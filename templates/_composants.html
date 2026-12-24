@@ -56,3 +56,34 @@
     </div>
 </article>
 {% endmacro %}
+
+{% macro etat_bien(bien) %}
+{% if bien.etat == 'en_ligne' %}<span class="tag tag-ok"><i class="fa-solid fa-check"></i> En ligne</span>
+{% elif bien.etat == 'refuse' %}<span class="tag tag-ko" title="{{ bien.motif_refus }}"><i class="fa-solid fa-rotate-left"></i> À corriger</span>
+{% else %}<span class="tag tag-wait"><i class="fa-regular fa-clock"></i> En attente</span>{% endif %}
+{% endmacro %}
+
+{% macro statut_acces(statut) %}
+{% if statut == 'accorde' %}<span class="tag tag-ok"><i class="fa-solid fa-lock-open"></i> Accordé</span>
+{% elif statut == 'refuse' %}<span class="tag tag-ko"><i class="fa-solid fa-lock"></i> Refusé</span>
+{% else %}<span class="tag tag-wait"><i class="fa-regular fa-clock"></i> En attente</span>{% endif %}
+{% endmacro %}
+
+{% macro ligne_document(document) %}
+<div class="min-w-0">
+    <a href="{{ url_for('dossiers.telecharger', document_id=document.id) }}" target="_blank" rel="noopener" class="fw-semibold">{{ document.type_label }}</a>
+    <div class="small text-muted text-break">{{ document.nom }}, {{ document.taille_lisible }}, ajouté le {{ document.date_ajout.strftime('%d/%m/%Y') }}</div>
+</div>
+{% endmacro %}
+
+{% macro liste_evenements(evenements, avec_bien=false) %}
+<ol class="timeline">
+    {% for e in evenements %}
+    <li>
+        <div><strong>{{ e.action_label }}</strong>{% if avec_bien %} : <a href="{{ url_for('dossiers.journal', bien=e.bien_id) }}">{{ e.bien_titre }}</a>{% endif %}</div>
+        <div class="small text-muted"><span class="num">{{ e.date.strftime('%d/%m/%Y à %H:%M') }}</span>, {{ e.auteur_nom }}{% if e.auteur_role == 'admin' %} (administration){% endif %}</div>
+        {% if e.details %}<div class="small timeline-details">{{ e.details }}</div>{% endif %}
+    </li>
+    {% endfor %}
+</ol>
+{% endmacro %}

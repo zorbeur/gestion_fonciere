@@ -1,7 +1,6 @@
 # app.py
 import os
 from datetime import datetime
-from functools import wraps
 from urllib.parse import urlsplit
 
 from email_validator import EmailNotValidError, validate_email
@@ -16,13 +15,17 @@ from sqlalchemy.orm import joinedload, selectinload
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import notifications
 from cli import register_cli
 from comptes import (cle_email, cle_email_ip, envoyer_confirmation_changement, envoyer_reinitialisation,
-                     envoyer_verification, limiter, utilisateur_reinitialisation,
+                     envoyer_verification, limiter, role_required, utilisateur_reinitialisation,
                      utilisateur_verification)
 from configs import Config
-from models import (PAYS, REGIMES, REGIMES_COURTS, ROLES, STATUTS, TYPES_BIEN, Bien, DemandeVisite,
-                    Favori, Media, Utilisateur, db, utcnow)
+from dossiers import (acces_de, appliquer, effacer_documents, enregistrer_document, gere, historique,
+                      journaliser, journaliser_depot, peut_consulter)
+from dossiers import bp as dossiers_bp
+from models import (PAYS, REGIMES, REGIMES_COURTS, ROLES, STATUTS, TYPES_BIEN, TYPES_DOCUMENT,
+                    AccesDossier, Bien, DemandeVisite, Favori, Media, Utilisateur, db, utcnow)
 from services import (FormulaireInvalide, enregistrer_media, lire_formulaire_audit,
                       lire_formulaire_bien, supprimer_fichiers)
 
@@ -40,6 +43,7 @@ migrate = Migrate(app, db)
 csrf = CSRFProtect(app)
 limiter.init_app(app)
 register_cli(app)
+app.register_blueprint(dossiers_bp)
 
 login_manager = LoginManager()
 login_manager.init_app(app)
@@ -47,7 +51,8 @@ login_manager.login_view = 'login'
 login_manager.login_message = 'Veuillez vous connecter pour accéder à cette page.'
 login_manager.login_message_category = 'warning'
 
-os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+for dossier in (app.config['UPLOAD_FOLDER'], app.config['DOCUMENTS_FOLDER']):
+    os.makedirs(dossier, exist_ok=True)
 
 
 @login_manager.user_loader
@@ -55,18 +60,6 @@ def load_user(user_id):
     identifiant, _, empreinte = user_id.partition(':')
     user = db.session.get(Utilisateur, int(identifiant))
     return user if user and user.empreinte_mot_de_passe == empreinte else None
-
-
-def role_required(role):
-    def decorator(f):
-        @wraps(f)
-        def decorated_function(*args, **kwargs):
-            if not current_user.is_authenticated or current_user.role != role:
-                flash('Accès non autorisé', 'danger')
-                return redirect(url_for('login'))
-            return f(*args, **kwargs)
-        return decorated_function
-    return decorator
 
 
 def email_normalise(valeur):
@@ -145,7 +138,8 @@ def inject_global_vars():
         regimes=REGIMES,
         regimes_courts=REGIMES_COURTS,
         types_bien=TYPES_BIEN,
-        statuts=STATUTS
+        statuts=STATUTS,
+        types_document=TYPES_DOCUMENT
     )
 
 
@@ -396,7 +390,8 @@ def admin_dashboard():
     # 1. Métriques Macro & Financières
     total_biens = len(stats_biens)
     valides_count = sum(1 for b in stats_biens if b.valide)
-    en_attente_count = total_biens - valides_count
+    refuses_count = sum(1 for b in stats_biens if b.etat == 'refuse')
+    en_attente_count = total_biens - valides_count - refuses_count
     total_valeur = sum(b.prix for b in stats_biens)
     prix_moyen = total_valeur / total_biens if total_biens else 0
     superficie_totale = sum(b.superficie or 0 for b in stats_biens)
@@ -460,6 +455,7 @@ def admin_dashboard():
         'total_biens': total_biens,
         'valides_count': valides_count,
         'en_attente_count': en_attente_count,
+        'refuses_count': refuses_count,
         'total_valeur': total_valeur,
         'total_valeur_milliards': round(total_valeur / 1_000_000_000, 2),
         'prix_moyen': round(prix_moyen),
@@ -511,7 +507,9 @@ def cooperateur_dashboard():
         if validation_filter == 'valide':
             query = query.filter_by(valide=True)
         elif validation_filter == 'en_attente':
-            query = query.filter_by(valide=False)
+            query = query.filter_by(valide=False, motif_refus=None)
+        elif validation_filter == 'refuse':
+            query = query.filter(Bien.valide.is_(False), Bien.motif_refus.isnot(None))
 
     # Exécuter la requête filtrée
     biens = query.order_by(Bien.date_ajout.desc()).all()
@@ -519,7 +517,12 @@ def cooperateur_dashboard():
     # Récupérer les demandes de visite pour les biens de ce coopérateur
     demandes_visite = DemandeVisite.query.join(Bien).filter(Bien.user_id == current_user.id).order_by(DemandeVisite.date_creation.desc()).all()
 
-    return render_template('cooperateur_dashboard.html', biens=biens, demandes_visite=demandes_visite)
+    acces = (AccesDossier.query.join(Bien).filter(Bien.user_id == current_user.id)
+             .options(joinedload(AccesDossier.utilisateur), joinedload(AccesDossier.bien))
+             .order_by(AccesDossier.date_demande.desc()).all())
+
+    return render_template('cooperateur_dashboard.html', biens=biens, demandes_visite=demandes_visite,
+                           acces=acces)
 
 @app.route('/client/dashboard')
 @login_required
@@ -530,7 +533,9 @@ def client_dashboard():
     demandes = []
     if current_user.email_verifie:
         demandes = DemandeVisite.query.filter_by(email=current_user.email).order_by(DemandeVisite.date_creation.desc()).all()
-    return render_template('client_dashboard.html', favoris=favoris, demandes=demandes)
+    acces = (AccesDossier.query.filter_by(user_id=current_user.id).options(joinedload(AccesDossier.bien))
+             .order_by(AccesDossier.date_demande.desc()).all())
+    return render_template('client_dashboard.html', favoris=favoris, demandes=demandes, acces=acces)
 
 @app.route('/mes_favoris')
 @login_required
@@ -546,25 +551,35 @@ def mes_favoris():
 @role_required('cooperateur')
 def ajouter_bien():
     if request.method == 'POST':
-        fichiers_crees = []
+        fichiers_crees, pieces_creees = [], []
         try:
             bien = Bien(**lire_formulaire_bien(request.form), user_id=current_user.id, valide=False)
+            for type_document in TYPES_DOCUMENT:
+                fichier = request.files.get(f'document_{type_document}')
+                if fichier and fichier.filename:
+                    pieces_creees.append(enregistrer_document(bien, fichier, type_document).fichier)
             for fichier in request.files.getlist('media'):
                 if fichier.filename:
                     nom, type_media = enregistrer_media(fichier)
                     fichiers_crees.append(nom)
                     bien.medias.append(Media(type=type_media, url=nom))
             db.session.add(bien)
+            db.session.flush()
+            journaliser(bien, 'depot')
+            for document in bien.documents:
+                journaliser_depot(bien, document)
             db.session.commit()
             flash('Bien ajouté avec succès ! En attente de validation.', 'success')
             return redirect(url_for('cooperateur_dashboard'))
         except FormulaireInvalide as e:
             db.session.rollback()
             supprimer_fichiers(fichiers_crees)
+            effacer_documents(pieces_creees)
             flash(str(e), 'danger')
         except SQLAlchemyError:
             db.session.rollback()
             supprimer_fichiers(fichiers_crees)
+            effacer_documents(pieces_creees)
             app.logger.exception("Échec de l'ajout d'un bien")
             flash("Une erreur est survenue lors de l'ajout du bien", 'danger')
 
@@ -584,9 +599,9 @@ def modifier_bien(id):
 
     if request.method == 'POST':
         try:
-            for champ, valeur in lire_formulaire_bien(request.form).items():
-                setattr(bien, champ, valeur)
+            changements = appliquer(bien, lire_formulaire_bien(request.form))
             bien.reinitialiser_audit()
+            journaliser(bien, 'modification', changements)
             db.session.commit()
             flash('Bien modifié avec succès ! Il doit être de nouveau audité et validé.', 'success')
             return redirect(url_for('cooperateur_dashboard'))
@@ -601,6 +616,22 @@ def modifier_bien(id):
     return render_template('modifier_bien.html', bien=bien, valeurs=request.form or bien.to_dict())
 
 
+def preparer_suppression(biens):
+    """Consigne la suppression des biens et renvoie la fonction qui efface leurs fichiers.
+
+    Elle est à appeler une fois le commit réussi : un échec ne doit pas perdre de fichier.
+    """
+    medias = [m.url for b in biens for m in b.medias]
+    documents = [d.fichier for b in biens for d in b.documents]
+    for bien in biens:
+        journaliser(bien, 'suppression', f'Propriétaire : {bien.proprietaire.nom}')
+
+    def effacer():
+        supprimer_fichiers(medias)
+        effacer_documents(documents)
+    return effacer
+
+
 @app.route('/supprimer_bien/<int:id>', methods=['POST'])
 @login_required
 @role_required('cooperateur')
@@ -611,10 +642,10 @@ def supprimer_bien(id):
         flash('Accès non autorisé', 'danger')
         return redirect(url_for('index'))
 
-    fichiers = [m.url for m in bien.medias]
+    effacer = preparer_suppression([bien])
     db.session.delete(bien)
     db.session.commit()
-    supprimer_fichiers(fichiers)
+    effacer()
     flash('Bien supprimé avec succès', 'success')
     return redirect(url_for('cooperateur_dashboard'))
 
@@ -626,8 +657,9 @@ def auditer_bien(id):
     """Renseigne le passeport foncier d'un bien (notaire, géomètre, bornage, non-litige, score)."""
     bien = db.get_or_404(Bien, id)
     try:
-        for champ, valeur in lire_formulaire_audit(request.form).items():
-            setattr(bien, champ, valeur)
+        changements = appliquer(bien, lire_formulaire_audit(request.form))
+        if changements:
+            journaliser(bien, 'audit', changements)
         db.session.commit()
         flash('Passeport foncier mis à jour', 'success')
     except FormulaireInvalide as e:
@@ -641,9 +673,14 @@ def auditer_bien(id):
 @role_required('admin')
 def valider_bien(id):
     bien = db.get_or_404(Bien, id)
+    if bien.valide:
+        return redirect(url_for('admin_dashboard'))
     try:
         bien.valide = True
+        bien.motif_refus = None
+        journaliser(bien, 'validation')
         db.session.commit()
+        notifications.bien_valide(bien)
         flash('Bien validé avec succès', 'success')
     except SQLAlchemyError:
         db.session.rollback()
@@ -655,9 +692,8 @@ def valider_bien(id):
 @app.route('/voir_bien/<int:id>')
 def voir_bien(id):
     bien = db.get_or_404(Bien, id)
-    if not bien.valide and not (current_user.is_authenticated and
-                              (current_user.is_admin or
-                               (current_user.is_cooperateur and bien.user_id == current_user.id))):
+    gestionnaire = gere(bien)
+    if not bien.valide and not gestionnaire:
         flash('Ce bien n\'est pas disponible', 'danger')
         return redirect(url_for('index'))
 
@@ -665,7 +701,11 @@ def voir_bien(id):
     if current_user.is_authenticated:
         is_favori = Favori.query.filter_by(user_id=current_user.id, bien_id=bien.id).first() is not None
 
-    return render_template('voir_bien.html', bien=bien, is_favori=is_favori)
+    dernier_audit = historique(bien.id).filter_by(action='audit').first()
+    return render_template(
+        'voir_bien.html', bien=bien, is_favori=is_favori, consultable=peut_consulter(bien),
+        acces=acces_de(bien), dernier_audit=dernier_audit,
+        evenements=historique(bien.id).limit(20).all() if gestionnaire else None)
 
 @app.route('/logout')
 @login_required
@@ -796,6 +836,7 @@ def toggle_favori(bien_id):
     return jsonify({'success': True, 'is_favori': is_favori, 'count': total, 'message': message})
 
 @app.route('/demande_visite/<int:bien_id>', methods=['POST'])
+@limiter.limit('20 per hour')
 def planifier_visite(bien_id):
     db.first_or_404(db.select(Bien).filter_by(id=bien_id, valide=True))
     nom = request.form.get('nom', '').strip()
@@ -836,6 +877,7 @@ def planifier_visite(bien_id):
     try:
         db.session.add(demande)
         db.session.commit()
+        notifications.visite_demandee(demande)
         flash('Votre demande de visite a bien été transmise ! L\'agent ou propriétaire vous recontactera très vite.', 'success')
     except SQLAlchemyError:
         db.session.rollback()
@@ -852,6 +894,7 @@ def certifier_bien(bien_id):
 
     bien = db.get_or_404(Bien, bien_id)
     bien.titre_certifie = not bien.titre_certifie
+    journaliser(bien, 'certification' if bien.titre_certifie else 'decertification')
     db.session.commit()
 
     status_text = "certifié" if bien.titre_certifie else "non certifié"
@@ -873,8 +916,11 @@ def changer_statut_visite(demande_id):
     data = request.get_json(silent=True) or {}
     nouveau_statut = data.get('statut')
     if nouveau_statut in ('confirmee', 'annulee', 'en_attente'):
+        change = demande.statut != nouveau_statut
         demande.statut = nouveau_statut
         db.session.commit()
+        if change and nouveau_statut != 'en_attente':
+            notifications.visite_traitee(demande)
         return jsonify({'success': True, 'statut': demande.statut, 'message': 'Statut de visite mis à jour'})
 
     return jsonify({'success': False, 'message': 'Statut invalide'}), 400
@@ -943,11 +989,11 @@ def supprimer_utilisateur(user_id):
     if user.id == current_user.id:
         return jsonify({'success': False, 'message': 'Vous ne pouvez pas supprimer votre propre compte'}), 400
 
-    fichiers = [m.url for b in user.biens for m in b.medias]
     try:
+        effacer = preparer_suppression(user.biens)
         db.session.delete(user)
         db.session.commit()
-        supprimer_fichiers(fichiers)
+        effacer()
         return jsonify({'success': True, 'message': 'Utilisateur supprimé avec succès'})
     except SQLAlchemyError:
         db.session.rollback()
@@ -964,11 +1010,11 @@ def supprimer_bien_api(bien_id):
     if not bien:
         return jsonify({'success': False, 'message': 'Bien non trouvé'}), 404
 
-    fichiers = [m.url for m in bien.medias]
     try:
+        effacer = preparer_suppression([bien])
         db.session.delete(bien)
         db.session.commit()
-        supprimer_fichiers(fichiers)
+        effacer()
         return jsonify({'success': True, 'message': 'Bien supprimé avec succès'})
     except SQLAlchemyError:
         db.session.rollback()

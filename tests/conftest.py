@@ -11,6 +11,7 @@ os.environ.update(
     RATELIMIT_STORAGE_URI='memory://',
     SMTP_HOST='smtp.test',
     PUBLIC_URL='https://foncier.test',
+    DOCUMENTS_FOLDER=tempfile.mkdtemp(prefix='gf-pieces-'),
     UPLOAD_FOLDER=tempfile.mkdtemp(prefix='gf-uploads-'),
 )
 

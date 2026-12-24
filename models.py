@@ -29,6 +29,11 @@ REGIMES_COURTS = {
     'upid': 'UPID', 'bail': 'Bail emphytéotique', 'coutumier_purge': 'Droit coutumier',
 }
 
+TYPES_DOCUMENT = {
+    'titre': 'Titre de propriété', 'bornage': 'PV de bornage',
+    'non_litige': 'Certificat de non-litige', 'autre': 'Autre pièce',
+}
+
 
 def utcnow():
     """UTC naïf : MySQL DATETIME ne stocke pas de fuseau."""
@@ -104,13 +109,23 @@ class Bien(db.Model):
     audit_geometre = db.Column(db.String(150), nullable=True)
     verification_bornage = db.Column(db.Boolean, default=False)
     certificat_non_litige = db.Column(db.Boolean, default=False)
+    # Renseigné quand l'administration refuse l'annonce, effacé dès qu'elle est renvoyée ou validée
+    motif_refus = db.Column(db.Text, nullable=True)
     date_ajout = db.Column(db.DateTime, default=utcnow)
     date_modification = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
     user_id = db.Column(db.Integer, db.ForeignKey('utilisateur.id', ondelete='CASCADE'), nullable=False)
     medias = db.relationship('Media', backref='bien', lazy=True, cascade='all, delete-orphan')
+    documents = db.relationship('Document', backref='bien', lazy=True, cascade='all, delete-orphan',
+                                order_by='Document.id')
 
     def __repr__(self):
         return f"<Bien {self.titre}>"
+
+    @property
+    def etat(self):
+        if self.valide:
+            return 'en_ligne'
+        return 'refuse' if self.motif_refus else 'en_attente'
 
     @property
     def prix_formatted(self):
@@ -139,6 +154,7 @@ class Bien(db.Model):
     def reinitialiser_audit(self):
         """Toute modification du dossier invalide l'audit : il doit repasser par l'administration."""
         self.valide = False
+        self.motif_refus = None
         self.titre_certifie = False
         self.verification_bornage = False
         self.certificat_non_litige = False
@@ -211,3 +227,68 @@ class DemandeVisite(db.Model):
 
     bien = db.relationship('Bien', backref=db.backref('demandes_visite', lazy=True, cascade='all, delete-orphan'))
 
+
+class Document(db.Model):
+    """Pièce justificative privée, stockée hors de static/ et jamais servie sans contrôle d'accès."""
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    bien_id = db.Column(db.Integer, db.ForeignKey('bien.id', ondelete='CASCADE'), nullable=False, index=True)
+    type = db.Column(db.String(20), nullable=False)  # clé de TYPES_DOCUMENT
+    nom = db.Column(db.String(150), nullable=False)  # nom d'origine, pour l'affichage
+    fichier = db.Column(db.String(50), nullable=False, unique=True)  # nom aléatoire sur le disque
+    taille = db.Column(db.Integer, nullable=False)
+    empreinte = db.Column(db.String(64), nullable=False)  # SHA-256
+    date_ajout = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    @property
+    def type_label(self):
+        return TYPES_DOCUMENT.get(self.type, self.type)
+
+    @property
+    def taille_lisible(self):
+        if self.taille < 1_000_000:
+            return f'{max(1, round(self.taille / 1000))} Ko'
+        return f'{self.taille / 1_000_000:.1f} Mo'.replace('.', ',')
+
+
+class AccesDossier(db.Model):
+    """Demande d'un utilisateur pour consulter les pièces d'un bien."""
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    bien_id = db.Column(db.Integer, db.ForeignKey('bien.id', ondelete='CASCADE'), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('utilisateur.id', ondelete='CASCADE'), nullable=False, index=True)
+    statut = db.Column(db.String(20), nullable=False, default='en_attente')  # en_attente, accorde, refuse
+    date_demande = db.Column(db.DateTime, nullable=False, default=utcnow)
+    date_decision = db.Column(db.DateTime, nullable=True)
+    __table_args__ = (db.UniqueConstraint('bien_id', 'user_id', name='uq_acces_bien_user'),)
+
+    utilisateur = db.relationship('Utilisateur', backref=db.backref('acces', lazy=True, cascade='all, delete-orphan'))
+    bien = db.relationship('Bien', backref=db.backref('acces', lazy=True, cascade='all, delete-orphan'))
+
+
+class Evenement(db.Model):
+    """Historique d'un dossier, en ajout seul.
+
+    Volontairement sans clé étrangère : la trace doit survivre à la suppression du bien et du compte.
+    """
+    ACTIONS = {
+        'depot': 'Annonce déposée', 'modification': 'Annonce modifiée', 'renvoi': 'Renvoyée pour validation',
+        'validation': 'Annonce validée', 'refus': 'Annonce refusée', 'audit': 'Vérifications mises à jour',
+        'certification': 'Titre certifié', 'decertification': 'Certification retirée',
+        'document_ajoute': 'Pièce ajoutée', 'document_supprime': 'Pièce supprimée',
+        'document_consulte': 'Pièce consultée', 'acces_demande': 'Accès au dossier demandé',
+        'acces_accorde': 'Accès au dossier accordé', 'acces_refuse': 'Accès au dossier refusé',
+        'suppression': 'Annonce supprimée',
+    }
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    bien_id = db.Column(db.Integer, nullable=False, index=True)
+    bien_titre = db.Column(db.String(100), nullable=False)
+    action = db.Column(db.String(30), nullable=False)
+    details = db.Column(db.Text, nullable=True)
+    auteur_id = db.Column(db.Integer, nullable=True)
+    auteur_nom = db.Column(db.String(100), nullable=False)
+    auteur_role = db.Column(db.String(50), nullable=False)
+    date = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+
+    @property
+    def action_label(self):
+        return self.ACTIONS.get(self.action, self.action)

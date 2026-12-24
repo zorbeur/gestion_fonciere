@@ -16,8 +16,21 @@
         <div class="panel">
             <h2>Photos et vidéos</h2>
             <input type="file" class="form-control" id="media" name="media" accept="image/*,video/mp4,video/webm" multiple aria-label="Photos et vidéos">
-            <div class="form-text">JPG, PNG, GIF, WEBP, MP4 ou WEBM, 16 Mo au total.</div>
+            <div class="form-text">JPG, PNG, GIF, WEBP, MP4 ou WEBM, 16 Mo au total avec les pièces justificatives.</div>
             <div id="mediaPreview" class="row g-3 mt-1"></div>
+        </div>
+
+        <div class="panel">
+            <h2 class="mb-1">Pièces justificatives</h2>
+            <p class="text-muted">Privées : seules l'administration et les personnes que vous autorisez peuvent les lire. PDF, JPG ou PNG. Vous pourrez aussi les ajouter plus tard.</p>
+            <div class="row g-3">
+                {% for code, label in types_document.items() %}
+                <div class="col-md-6">
+                    <label class="form-label" for="document_{{ code }}">{{ label }}</label>
+                    <input type="file" class="form-control" id="document_{{ code }}" name="document_{{ code }}" accept=".pdf,.jpg,.jpeg,.png">
+                </div>
+                {% endfor %}
+            </div>
         </div>
 
         <div class="d-flex gap-2">

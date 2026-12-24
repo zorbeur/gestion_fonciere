@@ -39,6 +39,7 @@ def envoyer_email(destinataire, sujet, corps):
             logger.warning('Contenu (debug uniquement) :\n%s', corps)
         return
 
+    sujet = ' '.join(sujet.split())  # un saut de ligne est interdit dans un en-tête
     message = EmailMessage()
     message['Subject'] = sujet
     message['From'] = cfg['MAIL_FROM']

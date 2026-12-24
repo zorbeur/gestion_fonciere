@@ -73,6 +73,8 @@ class Config:
 
     # Téléversements
     UPLOAD_FOLDER = os.environ.get('UPLOAD_FOLDER') or os.path.join(BASE_DIR, 'static', 'uploads')
+    # Pièces justificatives : hors de static/, servies uniquement après contrôle d'accès
+    DOCUMENTS_FOLDER = os.environ.get('DOCUMENTS_FOLDER') or os.path.join(BASE_DIR, 'documents')
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 Mo par requête
 
     # Emails : sans SMTP_HOST, rien n'est envoyé (contenu journalisé en debug)

@@ -15,8 +15,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-# Seul le dossier des téléversements est accessible en écriture
-RUN chmod 755 docker-entrypoint.sh && chown -R foncier:foncier static/uploads
+# Seuls les téléversements et les pièces privées sont accessibles en écriture
+RUN chmod 755 docker-entrypoint.sh && install -d -o foncier -g foncier -m 700 documents \
+    && chown -R foncier:foncier static/uploads
 
 USER foncier
 

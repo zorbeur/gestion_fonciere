@@ -62,9 +62,11 @@ services:
       - "${PORT:-5000}:5000"
     volumes:
       - uploads_data:/app/static/uploads
+      - documents_data:/app/documents
     security_opt:
       - no-new-privileges:true
 
 volumes:
   db_data:
   uploads_data:
+  documents_data:

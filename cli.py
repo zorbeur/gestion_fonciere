@@ -1,13 +1,16 @@
 # cli.py - Commandes d'administration : `flask create-admin`, `flask seed-demo`
+import io
 import os
 import random
 from datetime import datetime, timedelta
 
 import click
 from flask import current_app
-from PIL import Image
+from PIL import Image, ImageDraw
+from werkzeug.datastructures import FileStorage
 
-from models import Bien, DemandeVisite, Favori, Media, Utilisateur, db, utcnow
+from dossiers import enregistrer_document
+from models import AccesDossier, Bien, DemandeVisite, Favori, Media, Utilisateur, db, utcnow
 
 DEMO_PASSWORD = 'Passer123'
 DEMO_IMAGES = [
@@ -56,6 +59,19 @@ def _copier_image(nom_source, nom_cible):
     with Image.open(source) as img:
         img.convert('RGB').save(os.path.join(dossier, nom_cible), 'WEBP', quality=85)
     return nom_cible
+
+
+def _piece_fictive(intitule):
+    """PDF d'une page, barré de la mention « fictif » : il ne doit jamais passer pour un vrai titre."""
+    page = Image.new('RGB', (1240, 1754), 'white')
+    dessin = ImageDraw.Draw(page)
+    dessin.text((120, 160), 'DOCUMENT FICTIF DE DEMONSTRATION', fill='#b42318', font_size=48)
+    dessin.text((120, 260), intitule, fill='#11161d', font_size=40)
+    dessin.text((120, 340), 'Sans aucune valeur juridique.', fill='#5f6b78', font_size=32)
+    contenu = io.BytesIO()
+    page.save(contenu, 'PDF')
+    contenu.seek(0)
+    return FileStorage(contenu, filename='piece-demo.pdf')
 
 
 def register_cli(app):
@@ -122,6 +138,11 @@ def register_cli(app):
                 date_visite=utcnow() + timedelta(days=rng.randint(2, 20)), statut=statut,
                 message='Demande fictive de démonstration.',
             ))
+        for bien in biens[:4]:
+            enregistrer_document(bien, _piece_fictive('Titre de propriete'), 'titre')
+            enregistrer_document(bien, _piece_fictive('Proces-verbal de bornage'), 'bornage')
+        for bien, statut in zip(biens, ('accorde', 'en_attente')):
+            db.session.add(AccesDossier(bien_id=bien.id, user_id=client.id, statut=statut))
         for bien in biens[:3]:
             db.session.add(Favori(user_id=client.id, bien_id=bien.id))
         db.session.commit()

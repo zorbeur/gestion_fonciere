@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_composants.html" import carte, grade, prix, statut_visite with context %}
+{% from "_composants.html" import etat_bien, grade with context %}
 
 {% block title %}Administration - Gestion Foncière{% endblock %}
 
@@ -7,6 +7,8 @@
 <div class="py-2">
     <div class="page-head">
         <h1>Administration</h1>
+        <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('dossiers.journal') }}" class="btn btn-quiet d-inline-flex align-items-center">Journal</a>
         <form method="GET">
             <select class="form-select" name="pays" aria-label="Filtrer par pays" onchange="this.form.submit()">
                 <option value="">Tous les pays</option>
@@ -15,10 +17,11 @@
                 {% endfor %}
             </select>
         </form>
+        </div>
     </div>
 
     <div class="stat-row">
-        <div class="stat"><div class="stat-label">À valider</div><div class="stat-value">{{ stats.en_attente_count }}</div><div class="stat-note">{{ stats.valides_count }} en ligne sur {{ stats.total_biens }}</div></div>
+        <div class="stat"><div class="stat-label">À valider</div><div class="stat-value">{{ stats.en_attente_count }}</div><div class="stat-note">{{ stats.valides_count }} en ligne, {{ stats.refuses_count }} à corriger</div></div>
         <div class="stat"><div class="stat-label">Titres certifiés</div><div class="stat-value num">{{ stats.taux_certification|string|replace('.', ',') }} %</div><div class="stat-note">Indice moyen {{ stats.score_securite_moyen|string|replace('.', ',') }}/100</div></div>
         <div class="stat"><div class="stat-label">Bornages vérifiés</div><div class="stat-value num">{{ stats.bornages_count }}<small> / {{ stats.total_biens }}</small></div><div class="stat-note">{{ stats.non_litige_count }} non-litiges attestés</div></div>
         <div class="stat"><div class="stat-label">Visites confirmées</div><div class="stat-value num">{{ stats.visites_confirmees }}<small> / {{ stats.total_demandes }}</small></div><div class="stat-note">{{ stats.visites_attente }} en attente</div></div>
@@ -70,13 +73,14 @@
                                 <td class="num">{{ "{:,.0f}".format(bien.prix).replace(',', ' ') }} FCFA{% if bien.statut == 'location' %}/mois{% endif %}<div class="small text-muted">{{ "{:,.0f}".format(bien.superficie or 0).replace(',', ' ') }} m²</div></td>
                                 <td><span title="{{ bien.regime_label }}">{{ regimes_courts.get(bien.regime_foncier, '–') }}</span><div class="small text-muted text-nowrap">{{ bien.numero_titre or 'N° non renseigné' }}</div></td>
                                 <td>{{ grade(bien.score_securite) }}</td>
-                                <td>{% if bien.valide %}<span class="tag tag-ok"><i class="fa-solid fa-check"></i> En ligne</span>{% else %}<span class="tag tag-wait"><i class="fa-regular fa-clock"></i> À valider</span>{% endif %}</td>
+                                <td>{{ etat_bien(bien) }}</td>
                                 <td class="text-end text-nowrap">
                                     {% if not bien.valide %}
                                     <form method="POST" action="{{ url_for('valider_bien', id=bien.id) }}" class="d-inline">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <button type="submit" class="btn btn-sm btn-primary">Valider</button>
                                     </form>
+                                    {% if bien.etat == 'en_attente' %}<a href="{{ url_for('voir_bien', id=bien.id, _anchor='gestion') }}" class="btn btn-sm btn-quiet">Refuser</a>{% endif %}
                                     {% endif %}
                                     <button type="button" class="btn btn-sm btn-quiet" onclick="toggleAdminCert({{ bien.id }})">{{ 'Retirer le certificat' if bien.titre_certifie else 'Certifier' }}</button>
                                     <button type="button" class="btn btn-sm btn-quiet btn-quiet-danger" onclick="supprimerBien({{ bien.id }})" title="Supprimer" aria-label="Supprimer {{ bien.titre }}"><i class="fa-regular fa-trash-can"></i></button>

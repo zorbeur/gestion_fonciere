@@ -105,7 +105,7 @@
             {% if current_user.is_authenticated and not current_user.email_verifie %}
             <form method="POST" action="{{ url_for('renvoyer_verification') }}" class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <span>Confirmez votre adresse <strong>{{ current_user.email }}</strong> avec le lien reçu par email pour consulter vos demandes de visite.</span>
+                <span>Confirmez votre adresse <strong>{{ current_user.email }}</strong> avec le lien reçu par email pour recevoir les notifications, consulter vos visites et demander des dossiers.</span>
                 <button type="submit" class="btn btn-sm btn-quiet ms-auto">Renvoyer le lien</button>
             </form>
             {% endif %}

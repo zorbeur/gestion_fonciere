@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% from "_composants.html" import ligne_document with context %}
+
 {% block title %}Modifier le bien - Gestion Foncière{% endblock %}
 
 {% block content %}
@@ -9,6 +11,17 @@
         <p>{{ bien.titre }}</p>
     </div>
 </div>
+{% if bien.etat == 'refuse' %}
+<div class="alert alert-warning">
+    <strong>Annonce à corriger</strong>
+    <div class="mb-3" style="white-space: pre-line;">{{ bien.motif_refus }}</div>
+    <form method="POST" action="{{ url_for('dossiers.renvoyer', bien_id=bien.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-sm btn-quiet">Renvoyer sans modifier le formulaire</button>
+        <span class="small ms-1">par exemple après avoir ajouté une pièce</span>
+    </form>
+</div>
+{% endif %}
 <div class="row g-4">
     <div class="col-lg-8">
         <form method="POST">
@@ -21,6 +34,35 @@
         </form>
     </div>
     <div class="col-lg-4">
+        <div class="panel" id="pieces">
+            <h2 class="mb-1">Pièces justificatives</h2>
+            <p class="small text-muted">Lues par l'administration et les personnes que vous autorisez.</p>
+            {% if bien.documents %}
+            <ul class="doc-list mb-3">
+                {% for document in bien.documents %}
+                <li>
+                    {{ ligne_document(document) }}
+                    {% if not bien.valide %}
+                    <form method="POST" action="{{ url_for('dossiers.supprimer_document', document_id=document.id) }}" class="ms-auto" onsubmit="return confirm('Supprimer cette pièce ?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-quiet btn-quiet-danger" title="Supprimer la pièce" aria-label="Supprimer {{ document.nom }}"><i class="fa-regular fa-trash-can"></i></button>
+                    </form>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+            <form method="POST" action="{{ url_for('dossiers.ajouter_document', bien_id=bien.id) }}" enctype="multipart/form-data" id="formPiece">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label class="form-label" for="typePiece">Type de pièce</label>
+                <select class="form-select mb-2" id="typePiece" name="type">
+                    {% for code, label in types_document.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+                </select>
+                <input type="file" class="form-control" id="document" name="document" accept=".pdf,.jpg,.jpeg,.png" required aria-label="Fichier de la pièce">
+                <div class="form-text mb-2">PDF, JPG ou PNG, 16 Mo maximum.</div>
+                <button type="submit" class="btn btn-quiet w-100">Ajouter la pièce</button>
+            </form>
+        </div>
         <div class="panel">
             <h2>Photos et vidéos</h2>
                     <form action="{{ url_for('ajouter_media', bien_id=bien.id) }}" method="POST" enctype="multipart/form-data">

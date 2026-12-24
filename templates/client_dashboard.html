@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_composants.html" import carte, grade, prix, statut_visite with context %}
+{% from "_composants.html" import carte, statut_acces, statut_visite with context %}
 
 {% block title %}Ma sélection - Gestion Foncière{% endblock %}
 
@@ -8,7 +8,7 @@
     <div class="page-head">
         <div>
             <h1>Bonjour {{ current_user.nom }}</h1>
-            <p>Vos biens enregistrés et vos demandes de visite.</p>
+            <p>Vos biens enregistrés, vos visites et vos demandes de dossier.</p>
         </div>
         <a href="{{ url_for('index') }}" class="btn btn-quiet">Parcourir les biens</a>
     </div>
@@ -16,6 +16,7 @@
     <ul class="nav-tabs-line" role="tablist">
         <li role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-favoris" type="button" role="tab" aria-selected="true">Ma sélection (<span id="dashFavCount">{{ favoris|length }}</span>)</button></li>
         <li role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-visites" type="button" role="tab" aria-selected="false">Mes visites ({{ demandes|length }})</button></li>
+        <li role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-acces" type="button" role="tab" aria-selected="false">Dossiers demandés ({{ acces|length }})</button></li>
     </ul>
 
     <div class="tab-content" id="clientTabsContent">
@@ -64,6 +65,31 @@
                 <h2>Aucune visite demandée</h2>
                 <p>Vous pouvez demander une visite depuis la fiche de chaque bien.</p>
                 <a href="{{ url_for('index') }}" class="btn btn-primary">Parcourir les biens</a>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- ONGLET 3 : DOSSIERS DEMANDÉS -->
+        <div class="tab-pane fade" id="tab-acces" role="tabpanel">
+            {% if acces %}
+            <div class="table-panel table-responsive">
+                <table class="table align-middle">
+                    <thead><tr><th>Bien</th><th>Demandé le</th><th>Statut</th></tr></thead>
+                    <tbody>
+                        {% for a in acces %}
+                        <tr>
+                            <td>{% if a.bien.valide %}<a href="{{ url_for('voir_bien', id=a.bien_id, _anchor='pieces') }}">{{ a.bien.titre }}</a>{% else %}{{ a.bien.titre }}<div class="small text-muted">Annonce hors ligne</div>{% endif %}</td>
+                            <td class="num">{{ a.date_demande.strftime('%d/%m/%Y') }}</td>
+                            <td>{{ statut_acces(a.statut) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="panel empty">
+                <h2>Aucun dossier demandé</h2>
+                <p>Depuis la fiche d'un bien, demandez à consulter son titre et ses certificats.</p>
             </div>
             {% endif %}
         </div>

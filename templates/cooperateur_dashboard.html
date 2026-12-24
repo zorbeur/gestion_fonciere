@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_composants.html" import carte, grade, prix, statut_visite with context %}
+{% from "_composants.html" import carte, etat_bien, statut_acces, statut_visite with context %}
 
 {% block title %}Mes biens - Gestion Foncière{% endblock %}
 
@@ -13,17 +13,22 @@
         <a href="{{ url_for('ajouter_bien') }}" class="btn btn-primary">Déposer un bien</a>
     </div>
 
-    {% set valides = biens | selectattr('valide') | list | length %}
+    {% set valides = biens | selectattr('etat', 'equalto', 'en_ligne') | list | length %}
+    {% set refuses = biens | selectattr('etat', 'equalto', 'refuse') | list | length %}
+    {% set acces_a_traiter = acces | selectattr('statut', 'equalto', 'en_attente') | list | length %}
     {% set a_traiter = demandes_visite | selectattr('statut', 'equalto', 'en_attente') | list | length %}
     <div class="stat-row">
         <div class="stat"><div class="stat-label">En ligne</div><div class="stat-value">{{ valides }}</div></div>
-        <div class="stat"><div class="stat-label">En attente de validation</div><div class="stat-value">{{ biens|length - valides }}</div></div>
+        <div class="stat"><div class="stat-label">En attente de validation</div><div class="stat-value">{{ biens|length - valides - refuses }}</div></div>
+        <div class="stat"><div class="stat-label">À corriger</div><div class="stat-value">{{ refuses }}</div></div>
         <div class="stat"><div class="stat-label">Visites à traiter</div><div class="stat-value">{{ a_traiter }}</div></div>
+        <div class="stat"><div class="stat-label">Accès à traiter</div><div class="stat-value">{{ acces_a_traiter }}</div></div>
     </div>
 
     <ul class="nav-tabs-line" role="tablist">
         <li role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-annonces" type="button" role="tab" aria-selected="true">Annonces ({{ biens|length }})</button></li>
         <li role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-visites" type="button" role="tab" aria-selected="false">Demandes de visite ({{ demandes_visite|length }})</button></li>
+        <li role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-acces" type="button" role="tab" aria-selected="false">Accès aux dossiers ({{ acces|length }})</button></li>
     </ul>
 
     <div class="tab-content" id="coopTabsContent">
@@ -52,6 +57,7 @@
                             <option value="">Tous les états</option>
                             <option value="valide" {% if request.args.get('validation') == 'valide' %}selected{% endif %}>Validés (en ligne)</option>
                             <option value="en_attente" {% if request.args.get('validation') == 'en_attente' %}selected{% endif %}>En attente</option>
+                            <option value="refuse" {% if request.args.get('validation') == 'refuse' %}selected{% endif %}>À corriger</option>
                         </select>
                     </div>
                     <div class="col-md-3 col-6">
@@ -66,7 +72,7 @@
                 {% for bien in biens %}
                 <div class="col-lg-4 col-md-6">
                     {% call carte(bien) %}
-                    {% if bien.valide %}<span class="tag tag-ok"><i class="fa-solid fa-check"></i> En ligne</span>{% else %}<span class="tag tag-wait"><i class="fa-regular fa-clock"></i> En attente</span>{% endif %}
+                    {{ etat_bien(bien) }}
                     <span class="d-flex gap-1">
                         <a href="{{ url_for('voir_bien', id=bien.id) }}" class="btn btn-sm btn-quiet" title="Consulter" aria-label="Consulter {{ bien.titre }}"><i class="fa-regular fa-eye"></i></a>
                         <a href="{{ url_for('modifier_bien', id=bien.id) }}" class="btn btn-sm btn-quiet">Modifier</a>
@@ -119,6 +125,39 @@
             <div class="panel empty">
                 <h2>Aucune demande de visite</h2>
                 <p>Les demandes des visiteurs apparaîtront ici avec leurs coordonnées.</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- ONGLET 3 : ACCÈS AUX PIÈCES -->
+        <div class="tab-pane fade" id="tab-acces" role="tabpanel">
+            {% if acces %}
+            <div class="table-panel table-responsive">
+                <table class="table align-middle">
+                    <thead><tr><th>Bien</th><th>Demandeur</th><th>Demandé le</th><th>Statut</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+                    <tbody>
+                        {% for a in acces %}
+                        <tr>
+                            <td><a href="{{ url_for('voir_bien', id=a.bien_id) }}">{{ a.bien.titre }}</a></td>
+                            <td>{{ a.utilisateur.nom }}<div class="small text-muted">{{ a.utilisateur.email }}{% if a.utilisateur.telephone %}, {{ a.utilisateur.telephone }}{% endif %}</div></td>
+                            <td class="num">{{ a.date_demande.strftime('%d/%m/%Y') }}</td>
+                            <td>{{ statut_acces(a.statut) }}</td>
+                            <td class="text-end text-nowrap">
+                                <form method="POST" action="{{ url_for('dossiers.decider_acces', acces_id=a.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    {% if a.statut != 'accorde' %}<button type="submit" name="decision" value="accorde" class="btn btn-sm btn-primary">Accorder</button>{% endif %}
+                                    {% if a.statut != 'refuse' %}<button type="submit" name="decision" value="refuse" class="btn btn-sm btn-quiet">{{ "Retirer l'accès" if a.statut == 'accorde' else 'Refuser' }}</button>{% endif %}
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="panel empty">
+                <h2>Aucune demande d'accès</h2>
+                <p>Les acheteurs qui souhaitent consulter vos pièces justificatives apparaîtront ici.</p>
             </div>
             {% endif %}
         </div>

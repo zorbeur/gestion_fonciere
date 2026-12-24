@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_composants.html" import liste_evenements with context %}
+
+{% block title %}Journal - Gestion Foncière{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>Journal des dossiers</h1>
+        <p>{% if bien_id %}Bien n° {{ bien_id }}{% else %}Toutes les actions, y compris sur les biens supprimés{% endif %}. Heures UTC.</p>
+    </div>
+    {% if bien_id %}<a href="{{ url_for('dossiers.journal') }}" class="btn btn-quiet">Voir tous les biens</a>
+    {% else %}<a href="{{ url_for('admin_dashboard') }}" class="btn btn-quiet">Retour à l'administration</a>{% endif %}
+</div>
+{% if pagination.items %}
+<div class="panel">{{ liste_evenements(pagination.items, avec_bien=true) }}</div>
+{% if pagination.pages > 1 %}
+<nav aria-label="Pages du journal" class="d-flex justify-content-center align-items-center gap-3">
+    {% if pagination.has_prev %}<a class="btn btn-quiet" rel="prev" href="{{ url_for('dossiers.journal', page=pagination.prev_num, bien=bien_id) }}">Précédent</a>{% endif %}
+    <span class="text-muted">Page {{ pagination.page }} sur {{ pagination.pages }}</span>
+    {% if pagination.has_next %}<a class="btn btn-quiet" rel="next" href="{{ url_for('dossiers.journal', page=pagination.next_num, bien=bien_id) }}">Suivant</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<div class="panel empty"><h2>Aucun événement</h2><p>Les prochaines actions sur les dossiers s'afficheront ici.</p></div>
+{% endif %}
+{% endblock %}
