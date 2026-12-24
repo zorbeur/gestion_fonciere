@@ -22,6 +22,7 @@
 
     <div class="stat-row">
         <div class="stat"><div class="stat-label">À valider</div><div class="stat-value">{{ stats.en_attente_count }}</div><div class="stat-note">{{ stats.valides_count }} en ligne, {{ stats.refuses_count }} à corriger</div></div>
+        <div class="stat"><div class="stat-label">Alertes de doublon</div><div class="stat-value">{{ stats.alertes_count }}</div><div class="stat-note">{% if request.args.get('alertes') %}<a href="{{ url_for('admin_dashboard', pays=stats.current_country_filter or none) }}">Voir tous les biens</a>{% elif stats.alertes_count %}<a href="{{ url_for('admin_dashboard', pays=stats.current_country_filter or none, alertes=1, _anchor='tab-registre') }}">Voir les biens concernés</a>{% else %}Rien à examiner{% endif %}</div></div>
         <div class="stat"><div class="stat-label">Titres certifiés</div><div class="stat-value num">{{ stats.taux_certification|string|replace('.', ',') }} %</div><div class="stat-note">Indice moyen {{ stats.score_securite_moyen|string|replace('.', ',') }}/100</div></div>
         <div class="stat"><div class="stat-label">Bornages vérifiés</div><div class="stat-value num">{{ stats.bornages_count }}<small> / {{ stats.total_biens }}</small></div><div class="stat-note">{{ stats.non_litige_count }} non-litiges attestés</div></div>
         <div class="stat"><div class="stat-label">Visites confirmées</div><div class="stat-value num">{{ stats.visites_confirmees }}<small> / {{ stats.total_demandes }}</small></div><div class="stat-note">{{ stats.visites_attente }} en attente</div></div>
@@ -73,7 +74,7 @@
                                 <td class="num">{{ "{:,.0f}".format(bien.prix).replace(',', ' ') }} FCFA{% if bien.statut == 'location' %}/mois{% endif %}<div class="small text-muted">{{ "{:,.0f}".format(bien.superficie or 0).replace(',', ' ') }} m²</div></td>
                                 <td><span title="{{ bien.regime_label }}">{{ regimes_courts.get(bien.regime_foncier, '–') }}</span><div class="small text-muted text-nowrap">{{ bien.numero_titre or 'N° non renseigné' }}</div></td>
                                 <td>{{ grade(bien.score_securite) }}</td>
-                                <td>{{ etat_bien(bien) }}</td>
+                                <td>{{ etat_bien(bien) }}{% if alertes[bien.id] %}<div class="mt-1"><a href="{{ url_for('voir_bien', id=bien.id, _anchor='alertes') }}" class="tag tag-ko"><i class="fa-solid fa-triangle-exclamation"></i> {{ alertes[bien.id] }} alerte{{ 's' if alertes[bien.id] > 1 }}</a></div>{% endif %}</td>
                                 <td class="text-end text-nowrap">
                                     {% if not bien.valide %}
                                     <form method="POST" action="{{ url_for('valider_bien', id=bien.id) }}" class="d-inline">

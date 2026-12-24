@@ -1,9 +1,12 @@
 # models.py
 import hashlib
+import re
+import unicodedata
 
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
 from datetime import datetime, timezone
+from sqlalchemy.orm import validates
 from werkzeug.security import generate_password_hash, check_password_hash
 
 db = SQLAlchemy()
@@ -49,6 +52,21 @@ class Media(db.Model):
 
     def __repr__(self):
         return f"<Media {self.type} {self.url}>"
+
+
+def normaliser_numero(numero):
+    """« TF n° 1024/DK », « tf-1024-dk » et « 1024 DK » désignent le même titre.
+
+    Renvoie None pour les mentions sans numéro (« en cours », « néant »), qui ne sont pas comparables.
+    """
+    texte = re.sub('[°º]', 'o', unicodedata.normalize('NFKC', numero or '')).casefold()
+    texte = unicodedata.normalize('NFKD', texte)
+    texte = re.sub(r'\b(?:no?|num|numero)\b[\s.:]*(?=\d)|\b(?:no|n)(?=\d)', '', ''.join(
+        c for c in texte if not unicodedata.combining(c)))
+    texte = ''.join(c for c in texte if c.isalnum())
+    texte = re.sub('^(?:titrefoncier|tf|acd|cpf|upid)(?=.*[0-9])', '', texte)[:100]
+    return texte if any(c.isdigit() for c in texte) else None
+
 
 class Utilisateur(db.Model, UserMixin):
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
@@ -103,6 +121,9 @@ class Bien(db.Model):
     regime_foncier = db.Column(db.String(50), default='titre_foncier')  # clé de REGIMES
     superficie = db.Column(db.Double, default=500.0)
     numero_titre = db.Column(db.String(100), nullable=True)
+    numero_normalise = db.Column(db.String(100), nullable=True, index=True)  # suit numero_titre
+    contour = db.Column(db.JSON(none_as_null=True), nullable=True)  # Polygon GeoJSON, voir geometrie.py
+    alertes_levees = db.Column(db.JSON(none_as_null=True), nullable=True)  # clés d'alertes déjà examinées
     # Passeport foncier : rien n'est acquis tant qu'un administrateur ne l'a pas renseigné
     score_securite = db.Column(db.Integer, default=0)
     audit_notaire = db.Column(db.String(150), nullable=True)
@@ -120,6 +141,11 @@ class Bien(db.Model):
 
     def __repr__(self):
         return f"<Bien {self.titre}>"
+
+    @validates('numero_titre')
+    def _suivre_numero(self, _, numero):
+        self.numero_normalise = normaliser_numero(numero)
+        return numero
 
     @property
     def etat(self):
@@ -155,6 +181,7 @@ class Bien(db.Model):
         """Toute modification du dossier invalide l'audit : il doit repasser par l'administration."""
         self.valide = False
         self.motif_refus = None
+        self.alertes_levees = None
         self.titre_certifie = False
         self.verification_bornage = False
         self.certificat_non_litige = False
@@ -188,6 +215,7 @@ class Bien(db.Model):
             'prix': self.prix,
             'latitude': self.latitude,
             'longitude': self.longitude,
+            'contour': self.contour,
             'valide': self.valide,
             'titre_certifie': self.titre_certifie,
             'pays': self.pays or 'Sénégal',
@@ -269,6 +297,8 @@ class Evenement(db.Model):
 
     Volontairement sans clé étrangère : la trace doit survivre à la suppression du bien et du compte.
     """
+    # Le propriétaire ne voit pas ces actions : elles citent les dossiers d'autrui
+    RESERVEES = ('alertes_examinees',)
     ACTIONS = {
         'depot': 'Annonce déposée', 'modification': 'Annonce modifiée', 'renvoi': 'Renvoyée pour validation',
         'validation': 'Annonce validée', 'refus': 'Annonce refusée', 'audit': 'Vérifications mises à jour',
@@ -276,7 +306,7 @@ class Evenement(db.Model):
         'document_ajoute': 'Pièce ajoutée', 'document_supprime': 'Pièce supprimée',
         'document_consulte': 'Pièce consultée', 'acces_demande': 'Accès au dossier demandé',
         'acces_accorde': 'Accès au dossier accordé', 'acces_refuse': 'Accès au dossier refusé',
-        'suppression': 'Annonce supprimée',
+        'alertes_examinees': 'Alertes examinées', 'suppression': 'Annonce supprimée',
     }
 
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)

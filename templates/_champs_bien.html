@@ -75,8 +75,21 @@
         <input type="text" class="form-control" id="ville" name="ville" maxlength="100" value="{{ valeurs.get('ville', '') }}" required>
     </div>
 </div>
-    <p class="form-text mt-0">Cliquez sur la carte pour placer le bien.</p>
-    <div id="map" style="height: 360px;" class="mb-3 rounded-3"></div>
+    <p class="form-text mt-0">Cliquez sur la carte pour placer le bien ou, mieux, tracez le contour de la parcelle.</p>
+    {% set contour = valeurs.get('contour') or '' %}
+    <input type="hidden" id="contour" name="contour" value="{{ contour if contour is string else contour|tojson|forceescape }}">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <button type="button" class="btn btn-sm btn-quiet" id="btnTracer" hidden>Tracer le contour</button>
+        <label class="btn btn-sm btn-quiet mb-0 import-contour">Importer un fichier GeoJSON ou KML
+            <input type="file" id="fichierContour" class="visually-hidden" accept=".geojson,.json,.kml">
+        </label>
+        <button type="button" class="btn btn-sm btn-quiet btn-quiet-danger" id="btnEffacer" hidden>Effacer le contour</button>
+    </div>
+    <div id="map" style="height: 360px;" class="mb-2 rounded-3"></div>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span class="form-text mt-0" id="infoContour" role="status"></span>
+        <button type="button" class="btn btn-sm btn-quiet" id="btnSurface" hidden></button>
+    </div>
     <div class="row">
         <div class="col-md-6">
             <label for="latitude" class="form-label">Latitude</label>

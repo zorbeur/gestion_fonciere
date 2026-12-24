@@ -1,5 +1,7 @@
 # cli.py - Commandes d'administration : `flask create-admin`, `flask seed-demo`
 import io
+import json
+import math
 import os
 import random
 from datetime import datetime, timedelta
@@ -9,6 +11,7 @@ from flask import current_app
 from PIL import Image, ImageDraw
 from werkzeug.datastructures import FileStorage
 
+import geometrie
 from dossiers import enregistrer_document
 from models import AccesDossier, Bien, DemandeVisite, Favori, Media, Utilisateur, db, utcnow
 
@@ -36,7 +39,7 @@ DEMO_BIENS = [
     ('Parcelle à Ouidah', 'terrain', 'vente', 38e6, 900, 'Bénin', 'Ouidah', 'coutumier_purge', 'DEMO-DC-009', 6.3630, 2.0850, 80, '2024-08-19', True),
     ('Villa à Kigali Heights', 'maison', 'vente', 430e6, 700, 'Rwanda', 'Kigali', 'upid', 'DEMO-UPID-010', -1.9530, 30.0930, 98, '2025-07-02', True),
     ('Résidence à Lomé', 'maison', 'vente', 210e6, 480, 'Togo', 'Lomé', 'titre_foncier', 'DEMO-TF-011', 6.1375, 1.2120, 88, '2026-02-14', True),
-    ('Terrain en cours d\'instruction à Calavi', 'terrain', 'vente', 24e6, 600, 'Bénin', 'Abomey-Calavi', 'cpf', None, 6.4480, 2.3550, 0, '2026-06-01', False),
+    ('Terrain en cours d\'instruction à Calavi', 'terrain', 'vente', 24e6, 600, 'Bénin', 'Abomey-Calavi', 'cpf', 'demo dc/009', 6.4480, 2.3550, 0, '2026-06-01', False),
 ]
 
 
@@ -59,6 +62,14 @@ def _copier_image(nom_source, nom_cible):
     with Image.open(source) as img:
         img.convert('RGB').save(os.path.join(dossier, nom_cible), 'WEBP', quality=85)
     return nom_cible
+
+
+def _contour_carre(lat, lng, superficie):
+    """Carré de la superficie voulue, centré sur le point (approximation suffisante pour la démo)."""
+    dy = math.sqrt(superficie) / 2 / 110_600
+    dx = dy * 110_600 / (111_320 * math.cos(math.radians(lat)))
+    return geometrie.lire(json.dumps({'type': 'Polygon', 'coordinates': [[
+        [lng - dx, lat - dy], [lng + dx, lat - dy], [lng + dx, lat + dy], [lng - dx, lat + dy]]]}))
 
 
 def _piece_fictive(intitule):
@@ -115,7 +126,9 @@ def register_cli(app):
                 description=f'Bien fictif de démonstration situé à {ville} ({pays}), {superficie} m².',
                 type_bien=type_bien, statut=statut, prix=prix, superficie=superficie,
                 pays=pays, ville=ville, regime_foncier=regime, numero_titre=numero,
-                latitude=lat, longitude=lng, valide=valide, score_securite=score,
+                latitude=lat, longitude=lng,
+                contour=_contour_carre(lat, lng, superficie) if type_bien == 'terrain' else None,
+                valide=valide, score_securite=score,
                 titre_certifie=score >= 88,
                 audit_notaire='Étude notariale (démo)' if score else None,
                 audit_geometre='Cabinet géomètre (démo)' if score else None,

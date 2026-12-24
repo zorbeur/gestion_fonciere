@@ -72,6 +72,7 @@
                     <div><dt>Type</dt><dd>{{ types_bien.get(bien.type_bien, bien.type_bien) }}</dd></div>
                     <div><dt>Superficie</dt><dd class="num">{{ "{:,.0f}".format(bien.superficie).replace(',', ' ') ~ ' m²' if bien.superficie else 'Non renseignée' }}</dd></div>
                     {% if bien.superficie and bien.statut == 'vente' %}<div><dt>Prix au m²</dt><dd class="num" data-price-fcfa="{{ bien.prix / bien.superficie }}">{{ "{:,.0f}".format(bien.prix / bien.superficie).replace(',', ' ') }} FCFA</dd></div>{% endif %}
+                    {% if surface_contour %}<div><dt>Surface du contour</dt><dd class="num">{{ "{:,.0f}".format(surface_contour).replace(',', ' ') }} m²</dd></div>{% endif %}
                     <div><dt>Régime foncier</dt><dd>{{ bien.regime_label }}</dd></div>
                     <div><dt>N° de titre</dt><dd>{{ bien.numero_titre or 'Non renseigné' }}</dd></div>
                     <div><dt>Publié le</dt><dd class="num">{{ bien.date_ajout.strftime('%d/%m/%Y') }}</dd></div>
@@ -156,6 +157,35 @@
                 <div id="map" style="height: 360px; border-radius: var(--radius-md);"></div>
                 <p class="text-muted small num mt-2 mb-0">{{ bien.latitude|round(5) }}, {{ bien.longitude|round(5) }}</p>
             </section>
+
+            {% if alertes %}
+            {% set actives = alertes|rejectattr('examinee')|list %}
+            <section class="panel" id="alertes">
+                <h2 class="mb-1">Alertes de doublon</h2>
+                <p class="text-muted">Visibles par l'administration seulement. Une alerte n'est pas une preuve : le même titre peut couvrir plusieurs logements.</p>
+                <ul class="checks">
+                    {% for a in alertes %}
+                    <li class="{{ 'is-ok' if a.examinee else 'is-ko' }}">
+                        <i class="fa-solid {{ 'fa-circle-check' if a.examinee else 'fa-triangle-exclamation' }}" aria-hidden="true"></i>
+                        <div>
+                            <strong>{{ {'titre': 'Titre déjà déposé', 'chevauchement': 'Parcelles qui se chevauchent', 'position': 'Position commune', 'surface': 'Écart de superficie'}[a.type] }}{{ ' (examinée)' if a.examinee }}</strong>
+                            <div>{{ a.message }}{% if a.autre %} <a href="{{ url_for('voir_bien', id=a.autre.id) }}">{{ a.autre.titre }}</a> (n° {{ a.autre.id }}, {{ 'même propriétaire' if a.autre.user_id == bien.user_id else a.autre.proprietaire.nom }}){% endif %}</div>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% if actives %}
+                <form method="POST" action="{{ url_for('parcelles.examiner', bien_id=bien.id) }}" class="border-top pt-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% for a in actives %}<input type="hidden" name="alerte" value="{{ a.cle }}">{% endfor %}
+                    <label class="form-label" for="conclusion">Conclusion de votre examen</label>
+                    <textarea class="form-control" id="conclusion" name="motif" rows="2" maxlength="1000" required aria-describedby="conclusionAide"></textarea>
+                    <div class="form-text" id="conclusionAide">Conservée dans le journal. Ce bien ne peut être ni validé ni certifié avant cet examen.</div>
+                    <button type="submit" class="btn btn-primary mt-2">Marquer comme examinées</button>
+                </form>
+                {% endif %}
+            </section>
+            {% endif %}
 
             {% if est_admin or est_proprietaire %}
             <section class="panel" id="gestion">
@@ -284,8 +314,19 @@ document.addEventListener('DOMContentLoaded', function() {
             attribution: '© OpenStreetMap contributors'
         }).addTo(map);
 
+        const contour = {{ bien.contour|tojson }};
         const marker = L.marker([lat, lng]).addTo(map);
-        marker.bindPopup('<strong>' + escapeHtml({{ bien.titre|tojson }}) + '</strong><br>{{ '{:,.0f}'.format(bien.prix).replace(',', ' ') }} FCFA').openPopup();
+        if (contour) {
+            const parcelle = L.geoJSON(contour, { style: { color: '#0b4f44', weight: 3, fillOpacity: 0.2 } }).addTo(map);
+            map.fitBounds(parcelle.getBounds(), { padding: [40, 40], maxZoom: 18 });
+        }
+        {% for a in alertes if a.autre and a.autre.contour %}
+        L.geoJSON({{ a.autre.contour|tojson }}, { style: { color: '#b42318', weight: 2, dashArray: '6,4', fillOpacity: 0 } })
+            .bindTooltip(escapeHtml({{ a.autre.titre|tojson }})).addTo(map);
+        {% if a.zone %}L.geoJSON({{ a.zone|tojson }}, { style: { stroke: false, fillColor: '#b42318', fillOpacity: 0.45 } }).addTo(map);{% endif %}
+        {% endfor %}
+        marker.bindPopup('<strong>' + escapeHtml({{ bien.titre|tojson }}) + '</strong><br>{{ '{:,.0f}'.format(bien.prix).replace(',', ' ') }} FCFA');
+        if (!contour) marker.openPopup();  // la bulle masquerait la parcelle
     }
 });
 
@@ -338,6 +379,8 @@ function toggleCertification(bienId) {
     .then(data => {
         if (data && data.success) {
             window.location.reload();
+        } else {
+            alert(data.message || 'La certification n\'a pas pu être modifiée');
         }
     })
     .catch(e => console.error(e));

@@ -15,6 +15,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import geometrie
 import notifications
 from cli import register_cli
 from comptes import (cle_email, cle_email_ip, envoyer_confirmation_changement, envoyer_reinitialisation,
@@ -25,7 +26,9 @@ from dossiers import (acces_de, appliquer, effacer_documents, enregistrer_docume
                       journaliser, journaliser_depot, peut_consulter)
 from dossiers import bp as dossiers_bp
 from models import (PAYS, REGIMES, REGIMES_COURTS, ROLES, STATUTS, TYPES_BIEN, TYPES_DOCUMENT,
-                    AccesDossier, Bien, DemandeVisite, Favori, Media, Utilisateur, db, utcnow)
+                    AccesDossier, Bien, DemandeVisite, Evenement, Favori, Media, Utilisateur, db, utcnow)
+from parcelles import alertes_actives, alertes_de, compter_alertes
+from parcelles import bp as parcelles_bp
 from services import (FormulaireInvalide, enregistrer_media, lire_formulaire_audit,
                       lire_formulaire_bien, supprimer_fichiers)
 
@@ -44,6 +47,7 @@ csrf = CSRFProtect(app)
 limiter.init_app(app)
 register_cli(app)
 app.register_blueprint(dossiers_bp)
+app.register_blueprint(parcelles_bp)
 
 login_manager = LoginManager()
 login_manager.init_app(app)
@@ -387,6 +391,9 @@ def admin_dashboard():
         stats_biens = biens
         demandes = DemandeVisite.query.all()
 
+    alertes = compter_alertes(biens)
+    lignes = [b for b in stats_biens if alertes[b.id]] if request.args.get('alertes') else stats_biens
+
     # 1. Métriques Macro & Financières
     total_biens = len(stats_biens)
     valides_count = sum(1 for b in stats_biens if b.valide)
@@ -456,6 +463,7 @@ def admin_dashboard():
         'valides_count': valides_count,
         'en_attente_count': en_attente_count,
         'refuses_count': refuses_count,
+        'alertes_count': sum(1 for b in stats_biens if alertes[b.id]),
         'total_valeur': total_valeur,
         'total_valeur_milliards': round(total_valeur / 1_000_000_000, 2),
         'prix_moyen': round(prix_moyen),
@@ -482,7 +490,7 @@ def admin_dashboard():
         'taux_transformation': taux_transformation
     }
 
-    return render_template('admin_dashboard.html', biens=stats_biens, users=users, stats=stats)
+    return render_template('admin_dashboard.html', biens=lignes, users=users, stats=stats, alertes=alertes)
 
 @app.route('/cooperateur/dashboard')
 @login_required
@@ -675,6 +683,9 @@ def valider_bien(id):
     bien = db.get_or_404(Bien, id)
     if bien.valide:
         return redirect(url_for('admin_dashboard'))
+    if alertes_actives(bien):
+        flash('Examinez les alertes de ce dossier avant de le valider.', 'warning')
+        return redirect(url_for('voir_bien', id=id, _anchor='alertes'))
     try:
         bien.valide = True
         bien.motif_refus = None
@@ -701,11 +712,18 @@ def voir_bien(id):
     if current_user.is_authenticated:
         is_favori = Favori.query.filter_by(user_id=current_user.id, bien_id=bien.id).first() is not None
 
+    evenements = None
+    if gestionnaire:
+        requete = historique(bien.id)
+        if not current_user.is_admin:
+            requete = requete.filter(Evenement.action.notin_(Evenement.RESERVEES))
+        evenements = requete.limit(20).all()
     dernier_audit = historique(bien.id).filter_by(action='audit').first()
     return render_template(
         'voir_bien.html', bien=bien, is_favori=is_favori, consultable=peut_consulter(bien),
         acces=acces_de(bien), dernier_audit=dernier_audit,
-        evenements=historique(bien.id).limit(20).all() if gestionnaire else None)
+        evenements=evenements, surface_contour=geometrie.surface(bien.contour) if bien.contour else None,
+        alertes=alertes_de(bien) if gestionnaire and current_user.is_admin else [])
 
 @app.route('/logout')
 @login_required
@@ -893,6 +911,9 @@ def certifier_bien(bien_id):
         return jsonify({'success': False, 'message': 'Accès non autorisé'}), 403
 
     bien = db.get_or_404(Bien, bien_id)
+    if not bien.titre_certifie and alertes_actives(bien):
+        return jsonify({'success': False, 'message': 'Des alertes restent à examiner sur ce dossier. '
+                                                     'Ouvrez sa fiche avant de le certifier.'}), 409
     bien.titre_certifie = not bien.titre_certifie
     journaliser(bien, 'certification' if bien.titre_certifie else 'decertification')
     db.session.commit()

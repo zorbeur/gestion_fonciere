@@ -6,6 +6,7 @@ import uuid
 from flask import current_app
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+import geometrie
 from models import PAYS, REGIMES, STATUTS, TYPES_BIEN, Media, db
 
 IMAGE_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
@@ -46,7 +47,7 @@ def _choix(form, champ, label, autorises):
 
 def lire_formulaire_bien(form):
     """Valide le formulaire de dépôt/modification et renvoie les attributs du Bien."""
-    return {
+    valeurs = {
         'titre': _texte(form, 'titre', 'Titre', 100),
         'description': _texte(form, 'description', 'Description', 10_000),
         'type_bien': _choix(form, 'type_bien', 'Type de bien', TYPES_BIEN),
@@ -59,7 +60,16 @@ def lire_formulaire_bien(form):
         'numero_titre': _texte(form, 'numero_titre', 'N° de titre', 100, requis=False),
         'latitude': _nombre(form, 'latitude', 'Latitude', -90, 90),
         'longitude': _nombre(form, 'longitude', 'Longitude', -180, 180),
+        'contour': None,
     }
+    if (form.get('contour') or '').strip():
+        try:
+            valeurs['contour'] = geometrie.lire(form['contour'])
+        except geometrie.ContourInvalide as e:
+            raise FormulaireInvalide(str(e)) from None
+        # Le contour fait foi : la position en est déduite
+        valeurs['latitude'], valeurs['longitude'] = geometrie.centre(valeurs['contour'])
+    return valeurs
 
 
 def lire_formulaire_audit(form):
@@ -73,8 +83,8 @@ def lire_formulaire_audit(form):
     }
 
 
-def lire_motif(form):
-    return _texte(form, 'motif', 'Motif du refus', 1000)
+def lire_motif(form, label='Motif du refus'):
+    return _texte(form, 'motif', label, 1000)
 
 
 # --- Médias ----------------------------------------------------------------

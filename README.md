@@ -114,7 +114,22 @@ Les pièces (PDF, JPG, PNG) sont stockées hors de `static/`, dans `DOCUMENTS_FO
 
 Chaque dépôt, modification, audit, validation, refus, certification, décision d'accès et consultation par un tiers est consigné dans la table `evenement`, conservée après la suppression du bien (`/admin/journal`). Elle contient des noms et des emails : prévoir une durée de conservation conforme à la loi applicable.
 
-### Option 2 : Installation locale (Python 3.10+, MySQL 8+)
+#### Contours et doublons
+
+Le coopérateur trace la parcelle sur la carte ou importe le fichier du géomètre : GeoJSON ou KML, **en WGS84** (degrés décimaux, pas d'UTM), une seule parcelle, 500 sommets et 1 Mo maximum. La surface est calculée sur l'ellipsoïde.
+
+L'administration est alertée dans quatre cas :
+
+| Alerte | Condition |
+| :--- | :--- |
+| Titre déjà déposé | même numéro dans le même pays (casse, ponctuation, « n° » et préfixe TF/ACD/CPF/UPID ignorés) |
+| Chevauchement | plus de 2 % de la plus petite parcelle en commun |
+| Position commune | bien sans contour situé dans la parcelle d'un autre |
+| Écart de superficie | terrain dont le contour diffère de plus de 5 % de la superficie déclarée |
+
+Un bien ne peut être ni validé ni certifié tant que ses alertes n'ont pas été examinées, avec une conclusion consignée au journal. Modifier un bien annule ses examens. La détection ne porte que sur les biens déposés ici : elle ne remplace pas une vérification à la conservation foncière.
+
+### Option 2 : Installation locale (Python 3.11+, MySQL 8+)
 
 ```bash
 python -m venv venv && source venv/bin/activate   # Windows : .\venv\Scripts\activate

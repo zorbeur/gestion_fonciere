@@ -9,6 +9,7 @@ from flask_login import current_user, login_required
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
+import geometrie
 import notifications
 from comptes import cle_utilisateur, limiter, role_required
 from models import (REGIMES, STATUTS, TYPES_BIEN, TYPES_DOCUMENT, AccesDossier, Bien, Document,
@@ -29,7 +30,7 @@ LIBELLES = {
     'pays': 'Pays', 'ville': 'Ville', 'regime_foncier': 'Régime foncier', 'numero_titre': 'N° de titre',
     'latitude': 'Latitude', 'longitude': 'Longitude', 'audit_notaire': 'Notaire',
     'audit_geometre': 'Géomètre', 'verification_bornage': 'Bornage vérifié',
-    'certificat_non_litige': 'Absence de litige', 'score_securite': 'Indice',
+    'certificat_non_litige': 'Absence de litige', 'contour': 'Contour', 'score_securite': 'Indice',
 }
 _CODES = {'type_bien': TYPES_BIEN, 'statut': STATUTS, 'regime_foncier': REGIMES}
 
@@ -37,6 +38,8 @@ _CODES = {'type_bien': TYPES_BIEN, 'statut': STATUTS, 'regime_foncier': REGIMES}
 def _lisible(champ, valeur):
     if valeur is None or valeur == '':
         return 'vide'
+    if champ == 'contour':
+        return f'{geometrie.surface(valeur):.0f} m²'
     if isinstance(valeur, bool):
         return 'oui' if valeur else 'non'
     if isinstance(valeur, float):

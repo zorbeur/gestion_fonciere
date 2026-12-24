@@ -170,7 +170,7 @@ a:hover { color: var(--color-emerald-hover); text-decoration: underline; }
 .table-panel .table { margin: 0; font-size: .92rem; }
 .table-panel th { font-weight: 600; font-size: .85rem; color: var(--color-muted); background: var(--color-surface-soft); white-space: nowrap; }
 .table-panel th, .table-panel td { padding: .75rem 1rem; }
-.table-panel td a { color: var(--color-ink); font-weight: 600; }
+.table-panel td a:not(.btn, .tag) { color: var(--color-ink); font-weight: 600; }
 
 .empty { text-align: center; padding: 3rem 1.5rem; }
 .empty h2, .empty h3 { font-size: 1.15rem; }
@@ -191,6 +191,7 @@ a:hover { color: var(--color-emerald-hover); text-decoration: underline; }
 .checks li { display: flex; gap: .9rem; padding: .9rem 0; border-top: 1px solid var(--color-hairline); }
 .checks i { font-size: 1.15rem; margin-top: .15rem; width: 1.25rem; text-align: center; color: var(--color-gold-text); }
 .checks .is-ok i { color: var(--color-emerald); }
+.checks .is-ko i { color: var(--color-danger); }
 .checks strong { color: var(--color-ink); }
 .fees { display: grid; grid-template-columns: 1fr auto; row-gap: .55rem; margin: 0; }
 .fees dt { font-weight: 400; padding-right: 1rem; }
@@ -221,6 +222,9 @@ a:hover { color: var(--color-emerald-hover); text-decoration: underline; }
 .timeline li { padding: .7rem 0; border-top: 1px solid var(--color-hairline); }
 .timeline li:first-child { border-top: 0; padding-top: 0; }
 .timeline-details { white-space: pre-line; overflow-wrap: anywhere; margin-top: .25rem; }
+
+.import-contour:focus-within { outline: 2px solid var(--color-emerald); outline-offset: 2px; }
+input[readonly] { background: var(--color-surface-soft); }
 
 /* --- Carte -------------------------------------------------------------------- */
 #mapView { height: min(70vh, 600px); border-radius: var(--radius-lg); border: 1px solid var(--color-hairline); }
