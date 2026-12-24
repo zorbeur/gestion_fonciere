@@ -1,0 +1,58 @@
+{# Composants partagés. Importer avec « with context » (filtres et constantes globales). #}
+
+{% macro prix(bien, classe='estate-price') %}
+<div class="{{ classe }} price-display-formatted" data-price-fcfa="{{ bien.prix }}" data-is-location="{{ 'true' if bien.statut == 'location' else 'false' }}">
+    {{- "{:,.0f}".format(bien.prix).replace(',', ' ') }} <span class="estate-currency-suffix">FCFA{% if bien.statut == 'location' %}/mois{% endif %}</span>
+</div>
+{% endmacro %}
+
+{% macro grade(score) %}
+{% set s = score or 0 %}
+{% if s >= 95 %}<span class="tag tag-ok" title="Indice de vigilance {{ s }}/100">Grade A+</span>
+{% elif s >= 88 %}<span class="tag tag-ok" title="Indice de vigilance {{ s }}/100">Grade A</span>
+{% elif s >= 80 %}<span class="tag tag-wait" title="Indice de vigilance {{ s }}/100">Grade B</span>
+{% elif s > 0 %}<span class="tag tag-ko" title="Indice de vigilance {{ s }}/100">Grade C</span>
+{% else %}<span class="tag" title="Aucun audit enregistré">Non audité</span>{% endif %}
+{% endmacro %}
+
+{% macro statut_visite(statut) %}
+{% if statut == 'confirmee' %}<span class="tag tag-ok"><i class="fa-solid fa-check"></i> Confirmée</span>
+{% elif statut == 'annulee' %}<span class="tag tag-ko"><i class="fa-solid fa-xmark"></i> Annulée</span>
+{% else %}<span class="tag tag-wait"><i class="fa-regular fa-clock"></i> En attente</span>{% endif %}
+{% endmacro %}
+
+{# Carte d'un bien. L'appelant peut fournir un pied de carte via {% call %}. #}
+{% macro carte(bien, favori=none, retirer=false) %}
+<article class="card-estate-dossier">
+    <div class="estate-visual">
+        {% set media = bien.medias[0] if bien.medias else none %}
+        {% if media and media.type == 'image' %}
+        <img src="{{ url_for('uploaded_file', filename=media.url) }}" class="estate-photo" alt="" loading="lazy">
+        {% elif media %}
+        <video src="{{ url_for('uploaded_file', filename=media.url) }}" class="estate-photo" muted preload="metadata"></video>
+        {% else %}
+        <img src="{{ url_for('static', filename='placeholder.svg') }}" class="estate-photo" alt="">
+        {% endif %}
+        <span class="estate-flag">{{ statuts.get(bien.statut, bien.statut) }}</span>
+        {% if favori is not none %}
+        <button type="button" class="btn-wishlist-touch {% if favori %}is-active{% endif %}"
+                onclick="{{ 'removeFavorite(%d)'|format(bien.id) if retirer else 'toggleFavorite(%d, this)'|format(bien.id) }}"
+                aria-label="{{ 'Retirer de ma sélection' if retirer else 'Ajouter ou retirer de ma sélection' }}">
+            <i class="{{ 'fa-solid' if favori else 'fa-regular' }} fa-heart"></i>
+        </button>
+        {% endif %}
+    </div>
+    <div class="estate-body">
+        {{ prix(bien) }}
+        <h3 class="estate-title"><a href="{{ url_for('voir_bien', id=bien.id) }}" {% if not caller %}class="stretched-link"{% endif %}>{{ bien.titre }}</a></h3>
+        <div class="estate-meta">{{ bien.ville }}, {{ bien.pays }}</div>
+        <div class="estate-meta">{{ types_bien.get(bien.type_bien, bien.type_bien) }}{% if bien.superficie %}, <span class="num">{{ "{:,.0f}".format(bien.superficie).replace(',', ' ') }} m²</span>{% endif %}</div>
+        <div class="estate-foot">
+            {% if caller %}{{ caller() }}{% else %}
+            <span class="estate-meta" title="{{ bien.regime_label }}">{{ regimes_courts.get(bien.regime_foncier, bien.regime_label) }}</span>
+            {% if bien.titre_certifie %}<span class="tag tag-ok"><i class="fa-solid fa-shield-halved"></i> Titre vérifié</span>{% else %}{{ grade(bien.score_securite) }}{% endif %}
+            {% endif %}
+        </div>
+    </div>
+</article>
+{% endmacro %}

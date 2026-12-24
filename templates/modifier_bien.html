@@ -3,31 +3,26 @@
 {% block title %}Modifier le bien - Gestion Foncière{% endblock %}
 
 {% block content %}
-<div class="container">
-    <div class="row">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header">
-                    <h2>Modifier le bien</h2>
-                </div>
-                <div class="card-body">
-                    <form method="POST">
-                        {% include "_champs_bien.html" %}
-                        <div class="alert alert-warning small">Toute modification annule l'audit et la mise en ligne : le dossier devra être de nouveau validé par l'administration.</div>
-                        <div class="d-grid gap-2">
-                            <button type="submit" class="btn btn-primary">Enregistrer les modifications</button>
-                            <a href="{{ url_for('cooperateur_dashboard') }}" class="btn btn-secondary">Annuler</a>
-                        </div>
-                    </form>
-                </div>
+<div class="page-head">
+    <div>
+        <h1>Modifier le bien</h1>
+        <p>{{ bien.titre }}</p>
+    </div>
+</div>
+<div class="row g-4">
+    <div class="col-lg-8">
+        <form method="POST">
+            {% include "_champs_bien.html" %}
+            <div class="alert alert-warning">Toute modification annule l'audit et retire l'annonce jusqu'à une nouvelle validation.</div>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary px-4">Enregistrer</button>
+                <a href="{{ url_for('cooperateur_dashboard') }}" class="btn btn-quiet">Annuler</a>
             </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card">
-                <div class="card-header">
-                    <h3>Médias</h3>
-                </div>
-                <div class="card-body">
+        </form>
+    </div>
+    <div class="col-lg-4">
+        <div class="panel">
+            <h2>Photos et vidéos</h2>
                     <form action="{{ url_for('ajouter_media', bien_id=bien.id) }}" method="POST" enctype="multipart/form-data">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="mb-3">
@@ -36,11 +31,10 @@
                             <small class="form-text text-muted">Formats acceptés : JPG, PNG, GIF, WEBP, MP4, WEBM (16 Mo maximum)</small>
                         </div>
                         <div class="d-grid">
-                            <button type="submit" class="btn btn-primary">Ajouter</button>
+                            <button type="submit" class="btn btn-quiet mb-3">Ajouter</button>
                         </div>
                     </form>
                     
-                    <hr>
                     
                     <div class="medias-list">
                         {% for media in bien.medias %}
@@ -56,18 +50,15 @@
                             <div class="mt-2">
                                 <form method="POST" action="{{ url_for('supprimer_media', media_id=media.id) }}" onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer ce média ?')">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn-danger btn-sm">Supprimer</button>
+                                    <button type="submit" class="btn btn-sm btn-quiet btn-quiet-danger">Supprimer</button>
                                 </form>
                             </div>
                         </div>
                         {% endfor %}
                     </div>
-                </div>
-            </div>
         </div>
     </div>
 </div>
-
 {% endblock %}
 
 {% block extra_js %}

@@ -1,389 +1,85 @@
 {% extends "base.html" %}
+{% from "_composants.html" import carte, grade, prix, statut_visite with context %}
 
-{% block title %}Supervision Cadastrale & Gouvernance Foncière Panafricaine - Gestion Foncière{% endblock %}
-
-{% block extra_css %}
-<style>
-.stat-kpi-card {
-    background: var(--color-surface);
-    border: 1px solid var(--color-hairline);
-    border-radius: var(--radius-lg);
-    padding: 1.5rem;
-    box-shadow: var(--shadow-soft);
-    position: relative;
-    overflow: hidden;
-    transition: all 0.3s var(--ease-out-expo);
-}
-.stat-kpi-card:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--shadow-elevated);
-    border-color: var(--color-gold);
-}
-.stat-kpi-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 4px;
-    height: 100%;
-    background: var(--color-gold);
-}
-.stat-kpi-icon {
-    width: 46px;
-    height: 46px;
-    border-radius: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.25rem;
-}
-.chart-panel-card {
-    background: var(--color-surface);
-    border: 1px solid var(--color-hairline);
-    border-radius: var(--radius-lg);
-    padding: 1.5rem;
-    box-shadow: var(--shadow-soft);
-    height: 100%;
-}
-.badge-grade-aplus {
-    background: rgba(11, 79, 68, 0.12);
-    color: #0b4f44;
-    border: 1px solid rgba(11, 79, 68, 0.3);
-    font-weight: 800;
-}
-.badge-grade-a {
-    background: rgba(197, 155, 83, 0.15);
-    color: #9f7532;
-    border: 1px solid rgba(197, 155, 83, 0.4);
-    font-weight: 700;
-}
-.badge-grade-b {
-    background: rgba(30, 64, 175, 0.1);
-    color: #1e40af;
-    border: 1px solid rgba(30, 64, 175, 0.3);
-    font-weight: 700;
-}
-.badge-grade-c {
-    background: rgba(220, 38, 38, 0.1);
-    color: #dc2626;
-    border: 1px solid rgba(220, 38, 38, 0.3);
-    font-weight: 700;
-}
-</style>
-{% endblock %}
+{% block title %}Administration - Gestion Foncière{% endblock %}
 
 {% block content %}
 <div class="py-2">
-    <!-- En-tête Gouvernance Cadastrale Panafricaine -->
-    <div class="p-4 rounded-4 border mb-4 shadow-sm" style="background: var(--color-basalt); color: #ffffff; border-color: rgba(197, 155, 83, 0.3) !important;">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-            <div class="d-flex align-items-center gap-3">
-                <div class="brand-emblem" style="width: 54px; height: 54px; font-size: 1.4rem;">
-                    <span>G✦F</span>
-                </div>
-                <div>
-                    <div class="d-flex align-items-center gap-2 mb-1">
-                        <h1 class="h4 font-display fw-bold text-white mb-0">Régie Cadastrale & Surveillance Foncière Panafricaine</h1>
-                        <span class="badge rounded-pill px-3 py-1 font-monospace" style="background: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.4);">
-                            <i class="fa-solid fa-circle-check me-1"></i> Système d'Audit Actif
-                        </span>
-                    </div>
-                    <p class="small text-secondary mb-0">
-                        Observatoire des transactions, certification des titres (TF, ACD, CPF, Baux) et prévention des doubles ventes sur le continent.
-                    </p>
-                </div>
-            </div>
-
-            <!-- Filtre Rapide par Hub Panafricain -->
-            <div class="d-flex align-items-center gap-2">
-                <div class="dropdown">
-                    <button class="btn btn-sm rounded-pill px-3 py-2 fw-bold d-flex align-items-center gap-2 border" style="background: rgba(255, 255, 255, 0.08); color: #ffffff; border-color: rgba(255, 255, 255, 0.2);" type="button" data-bs-toggle="dropdown">
-                        <i class="fa-solid fa-earth-africa" style="color: var(--color-gold);"></i>
-                        <span>{{ stats.current_country_filter or 'Tous les Pays d\'Afrique' }}</span>
-                        <i class="fa-solid fa-chevron-down ms-1 small"></i>
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-3 p-2">
-                        <li><a class="dropdown-item py-2 rounded-2 fw-bold" href="{{ url_for('admin_dashboard') }}">🌍 Tous les Hubs Panafricains</a></li>
-                        <li><hr class="dropdown-divider my-1"></li>
-                        {% for country in stats.all_countries %}
-                        <li>
-                            <a class="dropdown-item py-2 rounded-2 {% if stats.current_country_filter == country %}active fw-bold{% endif %}" href="{{ url_for('admin_dashboard', pays=country) }}">
-                                {{ country }} ({{ stats.pays_data[country].count }} biens)
-                            </a>
-                        </li>
-                        {% endfor %}
-                    </ul>
-                </div>
-            </div>
-        </div>
+    <div class="page-head">
+        <h1>Administration</h1>
+        <form method="GET">
+            <select class="form-select" name="pays" aria-label="Filtrer par pays" onchange="this.form.submit()">
+                <option value="">Tous les pays</option>
+                {% for country in stats.all_countries %}
+                <option value="{{ country }}" {% if stats.current_country_filter == country %}selected{% endif %}>{{ country }} ({{ stats.pays_data[country].count }})</option>
+                {% endfor %}
+            </select>
+        </form>
     </div>
 
-    <!-- 1. GRILLE DE MACRO-KPI FINANCIERS & JURIDIQUES -->
-    <div class="row g-3 mb-4">
-        <!-- KPI 1 : Valeur Globale du Portefeuille -->
-        <div class="col-lg-2 col-md-4 col-sm-6">
-            <div class="stat-kpi-card">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="small text-muted fw-bold font-monospace text-uppercase">Valeur Portefeuille</span>
-                    <div class="stat-kpi-icon" style="background: var(--color-gold-light); color: var(--color-gold);">
-                        <i class="fa-solid fa-vault"></i>
-                    </div>
-                </div>
-                <div class="h3 font-display fw-bold text-dark mb-0">{{ stats.total_valeur_milliards }} <small class="fs-6 text-muted">Mrds</small></div>
-                <div class="small text-muted mt-1 font-monospace">FCFA cotés au registre</div>
-            </div>
-        </div>
-
-        <!-- KPI 2 : Patrimoine & Dépôts -->
-        <div class="col-lg-2 col-md-4 col-sm-6">
-            <div class="stat-kpi-card" style="border-left-color: var(--color-basalt) !important;">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="small text-muted fw-bold font-monospace text-uppercase">Volume d'Actifs</span>
-                    <div class="stat-kpi-icon" style="background: var(--color-surface-soft); color: var(--color-ink);">
-                        <i class="fa-solid fa-landmark"></i>
-                    </div>
-                </div>
-                <div class="h3 font-display fw-bold text-dark mb-0">{{ stats.total_biens }}</div>
-                <div class="small text-success mt-1 fw-bold">
-                    <i class="fa-solid fa-check me-1"></i> {{ stats.valides_count }} validés en ligne
-                </div>
-            </div>
-        </div>
-
-        <!-- KPI 3 : Superficie Totale Cadastrée -->
-        <div class="col-lg-2 col-md-4 col-sm-6">
-            <div class="stat-kpi-card" style="border-left-color: var(--color-emerald) !important;">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="small text-muted fw-bold font-monospace text-uppercase">Superficie Terres</span>
-                    <div class="stat-kpi-icon" style="background: var(--color-emerald-light); color: var(--color-emerald);">
-                        <i class="fa-solid fa-chart-area"></i>
-                    </div>
-                </div>
-                <div class="h3 font-display fw-bold text-dark mb-0">{{ stats.superficie_hectares }} <small class="fs-6 text-muted">ha</small></div>
-                <div class="small text-muted mt-1 font-monospace">Moy: {{ "{:,}".format(stats.prix_moyen_m2) }} F/m²</div>
-            </div>
-        </div>
-
-        <!-- KPI 4 : Score de Sécurité Juridique -->
-        <div class="col-lg-2 col-md-4 col-sm-6">
-            <div class="stat-kpi-card">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="small text-muted fw-bold font-monospace text-uppercase">Indice Confiance</span>
-                    <div class="stat-kpi-icon" style="background: var(--color-gold-light); color: var(--color-gold);">
-                        <i class="fa-solid fa-award"></i>
-                    </div>
-                </div>
-                <div class="h3 font-display fw-bold mb-0" style="color: var(--color-gold);">{{ stats.score_securite_moyen }}<small class="fs-6 text-muted">/100</small></div>
-                <div class="small text-muted mt-1 fw-semibold">{{ stats.taux_certification }}% titres certifiés</div>
-            </div>
-        </div>
-
-        <!-- KPI 5 : Bornages & Non-Litige -->
-        <div class="col-lg-2 col-md-4 col-sm-6">
-            <div class="stat-kpi-card" style="border-left-color: var(--color-emerald) !important;">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="small text-muted fw-bold font-monospace text-uppercase">Audit Géomètres</span>
-                    <div class="stat-kpi-icon" style="background: var(--color-emerald-light); color: var(--color-emerald);">
-                        <i class="fa-solid fa-compass-drafting"></i>
-                    </div>
-                </div>
-                <div class="h3 font-display fw-bold text-dark mb-0">{{ stats.bornages_count }}<small class="fs-6 text-muted">/{{ stats.total_biens }}</small></div>
-                <div class="small text-success mt-1 fw-bold"><i class="fa-solid fa-shield-halved me-1"></i> Bornages conformes</div>
-            </div>
-        </div>
-
-        <!-- KPI 6 : Conversion Visites Privées -->
-        <div class="col-lg-2 col-md-4 col-sm-6">
-            <div class="stat-kpi-card" style="border-left-color: #3b82f6 !important;">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="small text-muted fw-bold font-monospace text-uppercase">Visites Réalisées</span>
-                    <div class="stat-kpi-icon" style="background: #eff6ff; color: #2563eb;">
-                        <i class="fa-solid fa-calendar-check"></i>
-                    </div>
-                </div>
-                <div class="h3 font-display fw-bold text-dark mb-0">{{ stats.taux_transformation }}%</div>
-                <div class="small text-muted mt-1">{{ stats.visites_confirmees }} confirmées sur {{ stats.total_demandes }}</div>
-            </div>
-        </div>
+    <div class="stat-row">
+        <div class="stat"><div class="stat-label">À valider</div><div class="stat-value">{{ stats.en_attente_count }}</div><div class="stat-note">{{ stats.valides_count }} en ligne sur {{ stats.total_biens }}</div></div>
+        <div class="stat"><div class="stat-label">Titres certifiés</div><div class="stat-value num">{{ stats.taux_certification|string|replace('.', ',') }} %</div><div class="stat-note">Indice moyen {{ stats.score_securite_moyen|string|replace('.', ',') }}/100</div></div>
+        <div class="stat"><div class="stat-label">Bornages vérifiés</div><div class="stat-value num">{{ stats.bornages_count }}<small> / {{ stats.total_biens }}</small></div><div class="stat-note">{{ stats.non_litige_count }} non-litiges attestés</div></div>
+        <div class="stat"><div class="stat-label">Visites confirmées</div><div class="stat-value num">{{ stats.visites_confirmees }}<small> / {{ stats.total_demandes }}</small></div><div class="stat-note">{{ stats.visites_attente }} en attente</div></div>
+        <div class="stat"><div class="stat-label">Valeur affichée</div><div class="stat-value num">{{ stats.total_valeur_milliards|string|replace('.', ',') }}<small> Mds FCFA</small></div><div class="stat-note">Ventes et loyers</div></div>
+        <div class="stat"><div class="stat-label">Superficie</div><div class="stat-value num">{{ stats.superficie_hectares|string|replace('.', ',') }}<small> ha</small></div></div>
     </div>
 
-    <!-- 2. ANALYTIQUE VISUELLE AVANCÉE (4 GRAPHIQUES BUSINESS INTELLIGENCE) -->
     <div class="row g-4 mb-4">
-        <!-- Graphique 1 : Répartition des Régimes Fonciers Africains (TF, ACD, CPF, Baux) -->
-        <div class="col-lg-4 col-md-6">
-            <div class="chart-panel-card">
-                <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
-                    <h5 class="h6 font-display fw-bold text-dark mb-0">
-                        <i class="fa-solid fa-scale-balanced me-2" style="color: var(--color-gold);"></i> Typologie des Régimes Fonciers
-                    </h5>
-                    <span class="badge bg-light text-secondary border font-monospace">Sécurité Juridique</span>
-                </div>
-                <div style="height: 260px;">
-                    <canvas id="regimesChart"></canvas>
-                </div>
-            </div>
-        </div>
-
-        <!-- Graphique 2 : Répartition Panafricaine des Actifs & Valorisations -->
-        <div class="col-lg-4 col-md-6">
-            <div class="chart-panel-card">
-                <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
-                    <h5 class="h6 font-display fw-bold text-dark mb-0">
-                        <i class="fa-solid fa-earth-africa me-2" style="color: var(--color-gold);"></i> Ventilation par Territoires
-                    </h5>
-                    <span class="badge bg-light text-secondary border font-monospace">Hubs Urbains</span>
-                </div>
-                <div style="height: 260px;">
-                    <canvas id="countriesChart"></canvas>
-                </div>
-            </div>
-        </div>
-
-        <!-- Graphique 3 : Pyramide de Vigilance Cadastrale (Grades A+, A, B, C) -->
-        <div class="col-lg-4 col-md-12">
-            <div class="chart-panel-card">
-                <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
-                    <h5 class="h6 font-display fw-bold text-dark mb-0">
-                        <i class="fa-solid fa-shield-virus me-2" style="color: var(--color-gold);"></i> Pyramide du Risque Foncier
-                    </h5>
-                    <span class="badge bg-light text-secondary border font-monospace">Audit Anti-Litige</span>
-                </div>
-                <div style="height: 260px;">
-                    <canvas id="gradesChart"></canvas>
-                </div>
-            </div>
-        </div>
+        <div class="col-lg-4"><div class="panel h-100 mb-0">
+            <h2>Biens par grade</h2>
+            <div style="height: 230px;"><canvas id="gradesChart" role="img" aria-label="Biens par grade"></canvas></div>
+        </div></div>
+        <div class="col-lg-4"><div class="panel h-100 mb-0">
+            <h2>Biens par régime foncier</h2>
+            <div style="height: 230px;"><canvas id="regimesChart" role="img" aria-label="Biens par régime foncier"></canvas></div>
+        </div></div>
+        <div class="col-lg-4"><div class="panel h-100 mb-0">
+            <h2>Valeur par pays (Mds FCFA)</h2>
+            <div style="height: 230px;"><canvas id="countriesChart" role="img" aria-label="Valeur par pays (Mds FCFA)"></canvas></div>
+        </div></div>
+        <div class="col-lg-6"><div class="panel h-100 mb-0">
+            <h2>Biens ajoutés par an</h2>
+            <div style="height: 200px;"><canvas id="countsChart" role="img" aria-label="Biens ajoutés par an"></canvas></div>
+        </div></div>
+        <div class="col-lg-6"><div class="panel h-100 mb-0">
+            <h2>Valeur ajoutée par an (Mds FCFA)</h2>
+            <div style="height: 200px;"><canvas id="valuesChart" role="img" aria-label="Valeur ajoutée par an (Mds FCFA)"></canvas></div>
+        </div></div>
     </div>
 
-    <!-- Graphique 4 : Croissance Historique sur 5+ Ans (2021 - 2026) -->
-    <div class="chart-panel-card mb-4">
-        <div class="d-flex flex-wrap align-items-center justify-content-between mb-3 pb-2 border-bottom gap-2">
-            <div>
-                <h5 class="h6 font-display fw-bold text-dark mb-0">
-                    <i class="fa-solid fa-arrow-trend-up me-2" style="color: var(--color-gold);"></i> Évolution Historique du Portefeuille & Flux d'Actifs ({{ stats.years[0] }}-{{ stats.years[-1] }})
-                </h5>
-                <span class="small text-muted">Progression annuelle des mises en registre et des valorisations foncières globales (en Milliards FCFA).</span>
-            </div>
-            <div class="d-flex gap-2">
-                <span class="badge px-3 py-1 font-monospace" style="background: var(--color-basalt); color: var(--color-gold);">{{ stats.years|length }} derniers exercices</span>
-            </div>
-        </div>
-        <div style="height: 280px;">
-            <canvas id="growthHistoryChart"></canvas>
-        </div>
-    </div>
+    <div>
+        <ul class="nav-tabs-line" role="tablist">
+            <li role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-registre" type="button" role="tab" aria-selected="true">Biens ({{ biens|length }})</button></li>
+            <li role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-users" type="button" role="tab" aria-selected="false">Utilisateurs ({{ users|length }})</button></li>
+        </ul>
 
-    <!-- 3. GESTION CADASTRE, UTILISATEURS & REGISTRE CENTRAL -->
-    <div class="bg-white rounded-4 border shadow-sm overflow-hidden mb-5">
-        <!-- Navigation d'Onglets d'Administration -->
-        <div class="border-bottom p-3 bg-light d-flex flex-wrap align-items-center justify-content-between gap-3">
-            <ul class="nav nav-pills gap-2" id="adminTabs" role="tablist">
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link active font-display fw-bold rounded-pill px-4 py-2" id="registre-tab" data-bs-toggle="tab" data-bs-target="#tab-registre" type="button" role="tab" style="background: var(--color-basalt); color: var(--color-gold);">
-                        <i class="fa-solid fa-book-bookmark me-2"></i> Registre Cadastral & Titres ({{ biens|length }})
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link font-display fw-bold rounded-pill px-4 py-2 border text-dark" id="users-tab" data-bs-toggle="tab" data-bs-target="#tab-users" type="button" role="tab" style="background: var(--color-surface);">
-                        <i class="fa-solid fa-users-gear me-2" style="color: var(--color-gold);"></i> Utilisateurs & Opérateurs ({{ users|length }})
-                    </button>
-                </li>
-            </ul>
-
-            <div class="d-flex align-items-center gap-2">
-                <span class="small text-muted font-monospace"><i class="fa-solid fa-fingerprint text-success me-1"></i> Audit Traçabilité OK</span>
-            </div>
-        </div>
-
-        <div class="tab-content p-3" id="adminTabsContent">
+        <div class="tab-content" id="adminTabsContent">
             <!-- ONGLET 1 : REGISTRE CADASTRAL DÉTAILLÉ -->
             <div class="tab-pane fade show active" id="tab-registre" role="tabpanel">
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th scope="col" class="ps-3 font-display">Identifiant & Bien</th>
-                                <th scope="col" class="font-display">Territoire & Ville</th>
-                                <th scope="col" class="font-display">Régime Foncier</th>
-                                <th scope="col" class="font-display">Superficie & Prix</th>
-                                <th scope="col" class="font-display">Indice Sécurité</th>
-                                <th scope="col" class="font-display">Géomètre & Notaire Référents</th>
-                                <th scope="col" class="text-end pe-3 font-display">Opérations d'Audit</th>
-                            </tr>
+                <div class="table-panel table-responsive">
+                    <table class="table align-middle">
+                        <thead>
+                            <tr><th>Bien</th><th>Prix</th><th>Régime</th><th>Grade</th><th>État</th><th><span class="visually-hidden">Actions</span></th></tr>
                         </thead>
                         <tbody>
                             {% for bien in biens %}
                             <tr id="admin-bien-row-{{ bien.id }}">
-                                <td class="ps-3 py-3">
-                                    <div class="fw-bold font-display text-dark">
-                                        <a href="{{ url_for('voir_bien', id=bien.id) }}" class="text-dark text-decoration-none">
-                                            {{ bien.titre }}
-                                        </a>
-                                    </div>
-                                    <div class="small text-muted font-monospace">
-                                        N° Titre : <strong style="color: var(--color-gold);">{{ bien.numero_titre or 'Non renseigné' }}</strong>
-                                    </div>
-                                </td>
-                                <td>
-                                    <div class="fw-bold text-dark">{{ bien.pays or 'Sénégal' }}</div>
-                                    <div class="small text-muted"><i class="fa-solid fa-location-dot text-danger me-1"></i> {{ bien.ville or 'Dakar' }}</div>
-                                </td>
-                                <td>
-                                    <span class="badge rounded-pill px-3 py-1 font-monospace" style="background: var(--color-surface-soft); color: var(--color-ink); border: 1px solid var(--color-hairline);">
-                                        {{ bien.regime_label }}
-                                    </span>
-                                </td>
-                                <td>
-                                    <div class="fw-bold text-dark">{{ "{:,.0f}".format(bien.prix).replace(',', ' ') }} FCFA</div>
-                                    <div class="small text-muted">{{ (bien.superficie or 0)|round|int }} m² ({{ "{:,.0f}".format(bien.prix / (bien.superficie or 1)).replace(',', ' ') }} F/m²)</div>
-                                </td>
-                                <td>
-                                    {% if (bien.score_securite or 0) >= 95 %}
-                                        <span class="badge badge-grade-aplus rounded-pill px-3 py-1">Grade A+ ({{ bien.score_securite or 0 }}/100)</span>
-                                    {% elif (bien.score_securite or 0) >= 88 %}
-                                        <span class="badge badge-grade-a rounded-pill px-3 py-1">Grade A ({{ bien.score_securite or 0 }}/100)</span>
-                                    {% elif (bien.score_securite or 0) >= 80 %}
-                                        <span class="badge badge-grade-b rounded-pill px-3 py-1">Grade B ({{ bien.score_securite or 0 }}/100)</span>
-                                    {% else %}
-                                        <span class="badge badge-grade-c rounded-pill px-3 py-1">Grade C ({{ bien.score_securite or 0 }}/100)</span>
+                                <td style="min-width: 220px;"><a href="{{ url_for('voir_bien', id=bien.id) }}">{{ bien.titre }}</a><div class="small text-muted">{{ bien.ville }}, {{ bien.pays }}</div></td>
+                                <td class="num">{{ "{:,.0f}".format(bien.prix).replace(',', ' ') }} FCFA{% if bien.statut == 'location' %}/mois{% endif %}<div class="small text-muted">{{ "{:,.0f}".format(bien.superficie or 0).replace(',', ' ') }} m²</div></td>
+                                <td><span title="{{ bien.regime_label }}">{{ regimes_courts.get(bien.regime_foncier, '–') }}</span><div class="small text-muted text-nowrap">{{ bien.numero_titre or 'N° non renseigné' }}</div></td>
+                                <td>{{ grade(bien.score_securite) }}</td>
+                                <td>{% if bien.valide %}<span class="tag tag-ok"><i class="fa-solid fa-check"></i> En ligne</span>{% else %}<span class="tag tag-wait"><i class="fa-regular fa-clock"></i> À valider</span>{% endif %}</td>
+                                <td class="text-end text-nowrap">
+                                    {% if not bien.valide %}
+                                    <form method="POST" action="{{ url_for('valider_bien', id=bien.id) }}" class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-primary">Valider</button>
+                                    </form>
                                     {% endif %}
-                                </td>
-                                <td>
-                                    <div class="small fw-semibold text-dark text-truncate" style="max-width: 200px;" title="{{ bien.audit_notaire or 'Non renseigné' }}">
-                                        <i class="fa-solid fa-award me-1" style="color: var(--color-gold);"></i> {{ bien.audit_notaire or 'Non renseigné' }}
-                                    </div>
-                                    <div class="small text-muted text-truncate" style="max-width: 200px;" title="{{ bien.audit_geometre or 'Non renseigné' }}">
-                                        <i class="fa-solid fa-compass-drafting me-1"></i> {{ bien.audit_geometre or 'Non renseigné' }}
-                                    </div>
-                                </td>
-                                <td class="text-end pe-3">
-                                    <div class="btn-group btn-group-sm">
-                                        <!-- Certification Toggle -->
-                                        <button type="button" class="btn {% if bien.titre_certifie %}btn-success{% else %}btn-outline-secondary{% endif %} rounded-pill px-2 py-1 me-1" onclick="toggleAdminCert({{ bien.id }})" title="Changer statut certification">
-                                            <i class="fa-solid fa-shield-halved me-1"></i>
-                                            {% if bien.titre_certifie %}Certifié{% else %}Non Certifié{% endif %}
-                                        </button>
-
-                                        <!-- Validation si en attente -->
-                                        {% if not bien.valide %}
-                                        <form method="POST" action="{{ url_for('valider_bien', id=bien.id) }}" class="d-inline">
-                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                            <button type="submit" class="btn btn-outline-success rounded-pill px-2 py-1 me-1" title="Approuver la mise en ligne">
-                                                <i class="fa-solid fa-check"></i>
-                                            </button>
-                                        </form>
-                                        {% endif %}
-
-                                        <!-- Voir Fiche -->
-                                        <a href="{{ url_for('voir_bien', id=bien.id) }}" class="btn btn-outline-secondary rounded-pill px-2 py-1 me-1" title="Ouvrir le dossier">
-                                            <i class="fa-solid fa-eye"></i>
-                                        </a>
-
-                                        <!-- Supprimer -->
-                                        <button type="button" class="btn btn-outline-danger rounded-pill px-2 py-1" onclick="supprimerBien({{ bien.id }})" title="Supprimer du registre">
-                                            <i class="fa-solid fa-trash"></i>
-                                        </button>
-                                    </div>
+                                    <button type="button" class="btn btn-sm btn-quiet" onclick="toggleAdminCert({{ bien.id }})">{{ 'Retirer le certificat' if bien.titre_certifie else 'Certifier' }}</button>
+                                    <button type="button" class="btn btn-sm btn-quiet btn-quiet-danger" onclick="supprimerBien({{ bien.id }})" title="Supprimer" aria-label="Supprimer {{ bien.titre }}"><i class="fa-regular fa-trash-can"></i></button>
                                 </td>
                             </tr>
                             {% endfor %}
@@ -394,48 +90,25 @@
 
             <!-- ONGLET 2 : UTILISATEURS & OPÉRATEURS -->
             <div class="tab-pane fade" id="tab-users" role="tabpanel">
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th scope="col" class="ps-3 font-display">Identité & Contact</th>
-                                <th scope="col" class="font-display">Rôle Actuel</th>
-                                <th scope="col" class="font-display">Annonces Déposées</th>
-                                <th scope="col" class="font-display">Date d'Adhésion</th>
-                                <th scope="col" class="text-end pe-3 font-display">Contrôle Accès</th>
-                            </tr>
+                <div class="table-panel table-responsive">
+                    <table class="table align-middle">
+                        <thead>
+                            <tr><th>Utilisateur</th><th>Rôle</th><th>Biens</th><th>Inscription</th><th><span class="visually-hidden">Actions</span></th></tr>
                         </thead>
                         <tbody>
                             {% for u in users %}
                             <tr>
-                                <td class="ps-3 py-3">
-                                    <div class="fw-bold font-display text-dark">{{ u.nom }}</div>
-                                    <div class="small text-muted">{{ u.email }} {% if u.telephone %}• {{ u.telephone }}{% endif %}</div>
-                                </td>
+                                <td><strong class="text-dark">{{ u.nom }}</strong>{% if not u.email_verifie %} <span class="tag tag-wait">Email non confirmé</span>{% endif %}<div class="small text-muted">{{ u.email }}{% if u.telephone %}, {{ u.telephone }}{% endif %}</div></td>
                                 <td>
-                                    <select class="form-select form-select-sm rounded-pill w-auto" onchange="changerRole({{ u.id }}, this.value)">
-                                        <option value="client" {% if u.role == 'client' %}selected{% endif %}>Client / Investisseur</option>
-                                        <option value="cooperateur" {% if u.role == 'cooperateur' %}selected{% endif %}>Coopérateur Foncier</option>
+                                    <select class="form-select form-select-sm w-auto" aria-label="Rôle de {{ u.nom }}" onchange="changerRole({{ u.id }}, this.value)" {% if u.id == current_user.id %}disabled{% endif %}>
+                                        <option value="client" {% if u.role == 'client' %}selected{% endif %}>Client</option>
+                                        <option value="cooperateur" {% if u.role == 'cooperateur' %}selected{% endif %}>Coopérateur</option>
                                         <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>Administrateur</option>
                                     </select>
                                 </td>
-                                <td>
-                                    <span class="badge rounded-pill px-3 py-1 font-monospace" style="background: var(--color-surface-soft); color: var(--color-ink);">
-                                        {{ u.biens|length }} bien(s)
-                                    </span>
-                                </td>
-                                <td>
-                                    <div class="small text-muted">{{ u.date_inscription.strftime('%d/%m/%Y') }}</div>
-                                </td>
-                                <td class="text-end pe-3">
-                                    {% if u.id != current_user.id %}
-                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="supprimerUtilisateur({{ u.id }})">
-                                        <i class="fa-solid fa-user-xmark me-1"></i> Révoquer
-                                    </button>
-                                    {% else %}
-                                    <span class="badge bg-light text-muted border px-2 py-1">Votre Compte</span>
-                                    {% endif %}
-                                </td>
+                                <td class="num">{{ u.biens|length }}</td>
+                                <td class="num">{{ u.date_inscription.strftime('%d/%m/%Y') }}</td>
+                                <td class="text-end">{% if u.id != current_user.id %}<button type="button" class="btn btn-sm btn-quiet btn-quiet-danger" onclick="supprimerUtilisateur({{ u.id }})">Supprimer</button>{% else %}<span class="text-muted">Vous</span>{% endif %}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -452,129 +125,59 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.js"></script>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    // 1. Chart Régimes Fonciers Africains
-    const regimesCtx = document.getElementById('regimesChart').getContext('2d');
-    const regimesLabels = {{ stats.regimes_counts.keys()|list | tojson }};
-    const regimesData = {{ stats.regimes_counts.values()|list | tojson }};
+// Une seule teinte par graphique : les libellés portent l'identité, la longueur porte la valeur.
+const nombre = v => Number(v).toLocaleString('fr-FR');
 
-    new Chart(regimesCtx, {
-        type: 'doughnut',
-        data: {
-            labels: regimesLabels,
-            datasets: [{
-                data: regimesData,
-                backgroundColor: ['#c59b53', '#0b4f44', '#1e3a8a', '#7c3aed', '#d97706', '#64748b'],
-                borderWidth: 2,
-                borderColor: '#ffffff'
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { position: 'bottom', labels: { font: { family: 'DM Sans', size: 11 }, boxWidth: 12 } }
-            }
-        }
-    });
+const valeursDirectes = {
+    id: 'valeursDirectes',
+    afterDatasetsDraw(c) {
+        const horizontal = c.options.indexAxis === 'y';
+        c.ctx.save();
+        c.ctx.fillStyle = '#11161d';
+        c.ctx.font = '600 12px "DM Sans", sans-serif';
+        c.ctx.textAlign = horizontal ? 'left' : 'center';
+        c.ctx.textBaseline = horizontal ? 'middle' : 'bottom';
+        c.getDatasetMeta(0).data.forEach((barre, i) => {
+            const v = nombre(c.data.datasets[0].data[i]);
+            horizontal ? c.ctx.fillText(v, barre.x + 6, barre.y) : c.ctx.fillText(v, barre.x, barre.y - 4);
+        });
+        c.ctx.restore();
+    }
+};
 
-    // 2. Chart Ventilation Géographique Panafricaine
-    const countriesCtx = document.getElementById('countriesChart').getContext('2d');
-    const paysLabels = {{ stats.pays_data.keys()|list | tojson }};
-    const paysValues = [{% for p in stats.pays_data.keys() %}{{ stats.pays_data[p].valeur_milliards }},{% endfor %}];
-
-    new Chart(countriesCtx, {
+function barres(id, labels, valeurs, { horizontal = false, unite = '' } = {}) {
+    const categories = { grid: { display: false }, border: { color: '#c9cbc4' }, ticks: { color: '#3a4451', font: { size: 12 } } };
+    const mesures = { display: false, beginAtZero: true };
+    new Chart(document.getElementById(id), {
         type: 'bar',
-        data: {
-            labels: paysLabels,
-            datasets: [{
-                label: 'Valeur (Milliards FCFA)',
-                data: paysValues,
-                backgroundColor: '#0b4f44',
-                borderRadius: 8
-            }]
-        },
+        data: { labels, datasets: [{ data: valeurs, backgroundColor: '#0b4f44', borderRadius: 4, maxBarThickness: horizontal ? 18 : 36 }] },
         options: {
+            indexAxis: horizontal ? 'y' : 'x',
             responsive: true,
             maintainAspectRatio: false,
+            layout: { padding: horizontal ? { right: 44 } : { top: 20 } },
+            interaction: { mode: 'index', axis: horizontal ? 'y' : 'x', intersect: false },
+            scales: horizontal ? { y: categories, x: mesures } : { x: categories, y: mesures },
             plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.05)' } },
-                x: { grid: { display: false } }
+                legend: { display: false },
+                tooltip: { displayColors: false, callbacks: { label: t => nombre(t.raw) + unite } }
             }
-        }
-    });
-
-    // 3. Chart Pyramide du Risque Foncier (Grades A+, A, B, C)
-    const gradesCtx = document.getElementById('gradesChart').getContext('2d');
-    const gradesLabels = {{ stats.grades_counts.keys()|list | tojson }};
-    const gradesData = {{ stats.grades_counts.values()|list | tojson }};
-
-    new Chart(gradesCtx, {
-        type: 'polarArea',
-        data: {
-            labels: gradesLabels,
-            datasets: [{
-                data: gradesData,
-                backgroundColor: ['rgba(11, 79, 68, 0.8)', 'rgba(197, 155, 83, 0.8)', 'rgba(30, 58, 138, 0.7)', 'rgba(220, 38, 38, 0.7)'],
-                borderWidth: 2,
-                borderColor: '#ffffff'
-            }]
         },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { position: 'bottom', labels: { font: { family: 'DM Sans', size: 11 }, boxWidth: 12 } }
-            }
-        }
+        plugins: [valeursDirectes]
     });
+}
 
-    // 4. Chart Historique Temporel sur 5+ Ans
-    const growthCtx = document.getElementById('growthHistoryChart').getContext('2d');
-    const yearsLabels = {{ stats.years | tojson }};
-    const yearlyCounts = {{ stats.yearly_counts | tojson }};
-    const yearlyValues = {{ stats.yearly_values_milliards | tojson }};
-
-    new Chart(growthCtx, {
-        type: 'line',
-        data: {
-            labels: yearsLabels,
-            datasets: [
-                {
-                    label: 'Nombre d\'Actifs Répertoriés',
-                    data: yearlyCounts,
-                    borderColor: '#c59b53',
-                    backgroundColor: 'rgba(197, 155, 83, 0.1)',
-                    yAxisID: 'y',
-                    fill: true,
-                    tension: 0.3
-                },
-                {
-                    label: 'Valorisation Foncier (Milliards FCFA)',
-                    data: yearlyValues,
-                    borderColor: '#0b4f44',
-                    backgroundColor: 'rgba(11, 79, 68, 0.05)',
-                    yAxisID: 'y1',
-                    fill: false,
-                    tension: 0.3
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-                y: { type: 'linear', display: true, position: 'left', grid: { color: 'rgba(0,0,0,0.05)' } },
-                y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false } }
-            },
-            plugins: {
-                legend: { position: 'top', labels: { font: { family: 'DM Sans', size: 12 } } }
-            }
-        }
-    });
+document.addEventListener('DOMContentLoaded', async () => {
+    // Chart.js mesure les libellés : attendre la police évite qu'ils soient tronqués
+    await Promise.race([document.fonts.load('12px "DM Sans"').catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+    Chart.defaults.font.family = "'DM Sans', sans-serif";
+    const pays = {{ stats.pays_data | tojson }};
+    const parValeur = Object.entries(pays).sort((a, b) => b[1].valeur - a[1].valeur);
+    barres('gradesChart', ['A+ (95-100)', 'A (88-94)', 'B (80-87)', 'C (0-79)'], {{ stats.grades_counts.values()|list|tojson }}, { horizontal: true, unite: ' biens' });
+    barres('regimesChart', {{ regimes_courts.values()|list|tojson }}, {{ stats.regimes_counts.values()|list|tojson }}, { horizontal: true, unite: ' biens' });
+    barres('countriesChart', parValeur.map(p => p[0]), parValeur.map(p => p[1].valeur_milliards), { horizontal: true, unite: ' Mds FCFA' });
+    barres('countsChart', {{ stats.years|tojson }}, {{ stats.yearly_counts|tojson }}, { unite: ' biens' });
+    barres('valuesChart', {{ stats.years|tojson }}, {{ stats.yearly_values_milliards|tojson }}, { unite: ' Mds FCFA' });
 });
 
 function toggleAdminCert(bienId) {
@@ -610,7 +213,7 @@ function changerRole(userId, newRole) {
 }
 
 function supprimerUtilisateur(userId) {
-    if (confirm('Confirmez-vous la révocation définitive de cet utilisateur ?')) {
+    if (confirm('Supprimer cet utilisateur et toutes ses annonces ?')) {
         apiFetch('/api/supprimer_utilisateur/' + userId, {
             method: 'DELETE'
         })
@@ -626,7 +229,7 @@ function supprimerUtilisateur(userId) {
 }
 
 function supprimerBien(bienId) {
-    if (confirm('Confirmez-vous le retrait de cet actif du registre cadastral ?')) {
+    if (confirm('Supprimer définitivement ce bien ?')) {
         apiFetch('/api/supprimer_bien/' + bienId, {
             method: 'DELETE'
         })

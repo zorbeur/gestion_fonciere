@@ -21,8 +21,8 @@ from comptes import (cle_email, cle_email_ip, envoyer_confirmation_changement, e
                      envoyer_verification, limiter, utilisateur_reinitialisation,
                      utilisateur_verification)
 from configs import Config
-from models import (PAYS, REGIMES, ROLES, STATUTS, TYPES_BIEN, Bien, DemandeVisite, Favori, Media,
-                    Utilisateur, db, utcnow)
+from models import (PAYS, REGIMES, REGIMES_COURTS, ROLES, STATUTS, TYPES_BIEN, Bien, DemandeVisite,
+                    Favori, Media, Utilisateur, db, utcnow)
 from services import (FormulaireInvalide, enregistrer_media, lire_formulaire_audit,
                       lire_formulaire_bien, supprimer_fichiers)
 
@@ -143,6 +143,7 @@ def inject_global_vars():
         demo_mode=app.config['DEMO_MODE'],
         pays_disponibles=PAYS,
         regimes=REGIMES,
+        regimes_courts=REGIMES_COURTS,
         types_bien=TYPES_BIEN,
         statuts=STATUTS
     )

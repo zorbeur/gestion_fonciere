@@ -1,42 +1,22 @@
 {% extends "base.html" %}
+{% from "_composants.html" import carte, grade, prix, statut_visite with context %}
 
-{% block title %}Mon Espace Privé - Gestion Foncière{% endblock %}
+{% block title %}Ma sélection - Gestion Foncière{% endblock %}
 
 {% block content %}
 <div class="py-2">
-    <!-- En-tête Espace Privé Client -->
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 p-4 bg-white rounded-4 border shadow-sm" style="border-left: 5px solid var(--color-gold) !important;">
-        <div class="d-flex align-items-center gap-3">
-            <div class="brand-emblem" style="width: 54px; height: 54px; font-size: 1.4rem;">
-                <i class="fa-solid fa-gem" style="color: var(--color-gold);"></i>
-            </div>
-            <div>
-                <h1 class="h4 font-display fw-bold text-dark mb-1">Espace Privilège : {{ current_user.nom }}</h1>
-                <p class="text-muted small mb-0">{{ current_user.email }} • Investisseur & Acquéreur Agréé</p>
-            </div>
+    <div class="page-head">
+        <div>
+            <h1>Bonjour {{ current_user.nom }}</h1>
+            <p>Vos biens enregistrés et vos demandes de visite.</p>
         </div>
-        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary rounded-pill px-4 py-2 font-display fw-bold small">
-            <i class="fa-solid fa-compass me-1"></i> Parcourir la Collection
-        </a>
+        <a href="{{ url_for('index') }}" class="btn btn-quiet">Parcourir les biens</a>
     </div>
 
-    <!-- Onglets de Sélection & Visites -->
-    <div class="d-flex gap-2 mb-4">
-        <ul class="nav nav-pills gap-2" id="clientTabs" role="tablist">
-            <li class="nav-item" role="presentation">
-                <button class="nav-link active font-display fw-bold rounded-pill px-4 py-2" id="favoris-tab" data-bs-toggle="pill" data-bs-target="#tab-favoris" type="button" role="tab" style="background: var(--color-basalt); color: var(--color-gold);">
-                    <i class="fa-solid fa-heart text-danger me-2"></i> Ma Sélection Privée 
-                    <span class="badge rounded-pill ms-2" id="dashFavCount" style="background: var(--color-gold); color: var(--color-basalt);">{{ favoris|length }}</span>
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link font-display fw-bold rounded-pill px-4 py-2 border text-dark" id="visites-tab" data-bs-toggle="pill" data-bs-target="#tab-visites" type="button" role="tab" style="background: var(--color-surface);">
-                    <i class="fa-regular fa-calendar-check me-2" style="color: var(--color-gold);"></i> Visites Cadastrales 
-                    <span class="badge bg-secondary rounded-pill ms-2">{{ demandes|length }}</span>
-                </button>
-            </li>
-        </ul>
-    </div>
+    <ul class="nav-tabs-line" role="tablist">
+        <li role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-favoris" type="button" role="tab" aria-selected="true">Ma sélection (<span id="dashFavCount">{{ favoris|length }}</span>)</button></li>
+        <li role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-visites" type="button" role="tab" aria-selected="false">Mes visites ({{ demandes|length }})</button></li>
+    </ul>
 
     <div class="tab-content" id="clientTabsContent">
         <!-- ONGLET 1 : MA SÉLECTION PRIVÉE -->
@@ -44,83 +24,14 @@
             {% if favoris %}
             <div class="row g-4">
                 {% for fav in favoris %}
-                {% set bien = fav.bien %}
-                <div class="col-lg-4 col-md-6" id="fav-card-{{ bien.id }}">
-                    <div class="card-estate-dossier">
-                        <!-- Cadre Visuel -->
-                        <div class="estate-visual-frame">
-                            {% if bien.statut == 'vente' %}
-                                <span class="seal-status-pill seal-vente">✦ Vente</span>
-                            {% else %}
-                                <span class="seal-status-pill seal-location">❖ Location</span>
-                            {% endif %}
-
-                            {% if bien.titre_certifie %}
-                                <span class="seal-titre-certifie">
-                                    <i class="fa-solid fa-shield-halved"></i> Titre Vérifié
-                                </span>
-                            {% endif %}
-
-                            <!-- Bouton Retirer Wishlist -->
-                            <button type="button" 
-                                    class="btn-wishlist-touch is-active" 
-                                    onclick="removeFavorite({{ bien.id }})" 
-                                    title="Retirer de ma sélection">
-                                <i class="fa-solid fa-heart"></i>
-                            </button>
-
-                            {% if bien.medias and bien.medias|length > 0 %}
-                                {% set m = bien.medias[0] %}
-                                {% if m.type == 'image' %}
-                                    <img src="{{ url_for('uploaded_file', filename=m.url) }}" class="estate-photo" alt="{{ bien.titre }}">
-                                {% else %}
-                                    <video src="{{ url_for('uploaded_file', filename=m.url) }}" class="estate-photo"></video>
-                                {% endif %}
-                            {% else %}
-                                <img src="{{ url_for('static', filename='placeholder.svg') }}" class="estate-photo" alt="Pas d'image">
-                            {% endif %}
-                        </div>
-
-                        <!-- Corps de Dossier -->
-                        <div class="estate-dossier-body">
-                            <div class="estate-price-headline">
-                                {{ "{:,.0f}".format(bien.prix).replace(',', ' ') }} <span class="estate-currency-suffix">FCFA</span>
-                            </div>
-
-                            <h3 class="estate-dossier-title">
-                                <a href="{{ url_for('voir_bien', id=bien.id) }}">
-                                    {{ bien.titre }}
-                                </a>
-                            </h3>
-
-                            <div class="estate-specs-strip">
-                                <i class="fa-solid fa-location-dot"></i>
-                                <span>{{ bien.type_bien|capitalize }}</span>
-                            </div>
-
-                            <div class="estate-dossier-footer mt-3">
-                                <span class="text-muted small">Ajouté le {{ fav.date_ajout.strftime('%d/%m/%Y') }}</span>
-                                <a href="{{ url_for('voir_bien', id=bien.id) }}" class="btn-dossier-link">
-                                    Dossier <i class="fa-solid fa-arrow-right"></i>
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <div class="col-lg-4 col-md-6" id="fav-card-{{ fav.bien.id }}">{{ carte(fav.bien, favori=true, retirer=true) }}</div>
                 {% endfor %}
             </div>
             {% else %}
-            <div class="text-center py-5 bg-white rounded-4 border shadow-sm">
-                <div class="text-muted mb-3" style="font-size: 3.5rem;">
-                    <i class="fa-regular fa-heart text-danger"></i>
-                </div>
-                <h5 class="font-display fw-bold text-dark">Votre sélection privée est actuellement vierge</h5>
-                <p class="text-muted small max-w-md mx-auto mb-4" style="max-width: 440px;">
-                    Parcourez la collection pour ajouter des domaines ou parcelles titrées à votre sélection personnelle.
-                </p>
-                <a href="{{ url_for('index') }}" class="btn rounded-pill px-4 font-display fw-bold" style="background: var(--color-basalt); color: var(--color-gold);">
-                    <i class="fa-solid fa-compass me-1"></i> Explorer le Registre Foncier
-                </a>
+            <div class="panel empty">
+                <h2>Votre sélection est vide</h2>
+                <p>Touchez le cœur sur une annonce pour la retrouver ici.</p>
+                <a href="{{ url_for('index') }}" class="btn btn-primary">Parcourir les biens</a>
             </div>
             {% endif %}
         </div>
@@ -128,78 +39,31 @@
         <!-- ONGLET 2 : VISITES CADASTRALES -->
         <div class="tab-pane fade" id="tab-visites" role="tabpanel">
             {% if demandes %}
-            <div class="bg-white rounded-4 border overflow-hidden shadow-sm">
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th scope="col" class="ps-4 py-3 font-display">Bien Concerné</th>
-                                <th scope="col" class="py-3 font-display">Créneau Sollicité</th>
-                                <th scope="col" class="py-3 font-display">Instructions Particulières</th>
-                                <th scope="col" class="py-3 font-display">Statut de la Visite</th>
-                                <th scope="col" class="text-end pe-4 py-3 font-display">Dossier</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for d in demandes %}
-                            <tr>
-                                <td class="ps-4 py-3">
-                                    <div class="fw-bold font-display text-dark">
-                                        <a href="{{ url_for('voir_bien', id=d.bien.id) }}" class="text-dark text-decoration-none">
-                                            {{ d.bien.titre }}
-                                        </a>
-                                    </div>
-                                    <div class="small text-muted font-monospace">
-                                        Réf: #SN-{{ d.bien.id }} • {{ "{:,.0f}".format(d.bien.prix).replace(',', ' ') }} FCFA
-                                    </div>
-                                </td>
-                                <td>
-                                    <div class="fw-bold text-dark">{{ d.date_visite.strftime('%d/%m/%Y à %H:%M') }}</div>
-                                    <div class="text-muted small">Transmis le {{ d.date_creation.strftime('%d/%m/%Y') }}</div>
-                                </td>
-                                <td>
-                                    <div class="small text-muted text-truncate" style="max-width: 250px;" title="{{ d.message or 'Aucune note spécifique' }}">
-                                        {{ d.message or '-' }}
-                                    </div>
-                                </td>
-                                <td>
-                                    {% if d.statut == 'confirmee' %}
-                                        <span class="badge rounded-pill px-3 py-2 fw-bold" style="background: var(--color-emerald-light); color: var(--color-emerald); border: 1px solid rgba(11, 79, 68, 0.2);">
-                                            <i class="fa-solid fa-check me-1"></i> Visite Confirmée
-                                        </span>
-                                    {% elif d.statut == 'annulee' %}
-                                        <span class="badge rounded-pill px-3 py-2 fw-bold" style="background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5;">
-                                            <i class="fa-solid fa-xmark me-1"></i> Non Confirmée
-                                        </span>
-                                    {% else %}
-                                        <span class="badge rounded-pill px-3 py-2 fw-bold" style="background: var(--color-gold-light); color: var(--color-gold); border: 1px solid var(--color-hairline-gold);">
-                                            <i class="fa-solid fa-clock me-1"></i> En cours de calage
-                                        </span>
-                                    {% endif %}
-                                </td>
-                                <td class="text-end pe-4">
-                                    <a href="{{ url_for('voir_bien', id=d.bien.id) }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">
-                                        Voir Fiche
-                                    </a>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
+            <div class="table-panel table-responsive">
+                <table class="table align-middle">
+                    <thead><tr><th>Bien</th><th>Date souhaitée</th><th>Votre message</th><th>Statut</th></tr></thead>
+                    <tbody>
+                        {% for d in demandes %}
+                        <tr>
+                            <td><a href="{{ url_for('voir_bien', id=d.bien.id) }}">{{ d.bien.titre }}</a><div class="small text-muted">{{ d.bien.ville }}, {{ d.bien.pays }}</div></td>
+                            <td class="num">{{ d.date_visite.strftime('%d/%m/%Y à %H:%M') }}</td>
+                            <td class="text-truncate" style="max-width: 260px;" title="{{ d.message or '' }}">{{ d.message or '–' }}</td>
+                            <td>{{ statut_visite(d.statut) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% elif not current_user.email_verifie %}
+            <div class="panel empty">
+                <h2>Confirmez votre adresse email</h2>
+                <p>Vos demandes de visite s'afficheront ici une fois votre adresse confirmée.</p>
             </div>
             {% else %}
-            <div class="text-center py-5 bg-white rounded-4 border shadow-sm">
-                <div class="text-muted mb-3" style="font-size: 3.5rem;">
-                    <i class="fa-regular fa-calendar-xmark text-secondary"></i>
-                </div>
-                <h5 class="font-display fw-bold text-dark">Aucune visite cadastrale programmée</h5>
-                <p class="text-muted small max-w-md mx-auto mb-4" style="max-width: 440px;">
-                    Programmez une visite privée avec un expert géomètre ou mandataire directement depuis la fiche de chaque bien.
-                </p>
-                <a href="{{ url_for('index') }}" class="btn rounded-pill px-4 font-display fw-bold" style="background: var(--color-basalt); color: var(--color-gold);">
-                    <i class="fa-solid fa-compass me-1"></i> Découvrir les biens
-                </a>
+            <div class="panel empty">
+                <h2>Aucune visite demandée</h2>
+                <p>Vous pouvez demander une visite depuis la fiche de chaque bien.</p>
+                <a href="{{ url_for('index') }}" class="btn btn-primary">Parcourir les biens</a>
             </div>
             {% endif %}
         </div>

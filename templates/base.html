@@ -4,12 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{% block title %}Gestion Foncière Afrique - Terres & Patrimoine Titré d'Exception{% endblock %}</title>
+    <title>{% block title %}Gestion Foncière Afrique - Terrains et biens titrés{% endblock %}</title>
     
-    <!-- Typographies Exclusives : Syne (Architectural Display) & DM Sans (Modern Body) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300..800;1,9..40,300..800&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Syne:wght@700&display=swap" rel="stylesheet">
     
     <!-- Font Awesome 6.5 -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -29,113 +28,62 @@
 </head>
 <body class="d-flex flex-column min-vh-100">
 
-    <!-- Navbar d'Auteur -->
-    <nav class="navbar navbar-expand-lg site-navbar sticky-top">
+    <nav class="navbar navbar-expand-xl site-navbar sticky-top">
         <div class="container">
-            <!-- Monogramme & Marque Panafricaine -->
-            <a class="brand-monogram" href="{{ url_for('index') }}">
-                <div class="brand-emblem">
-                    <span>G✦F</span>
-                </div>
-                <div>
-                    <span class="brand-text">Gestion<span>.</span>Foncière</span>
-                    <span class="badge rounded-pill ms-1 align-middle" style="background: var(--color-gold-light); color: var(--color-gold); font-size: 0.65rem; border: 1px solid var(--color-hairline-gold); font-weight: 800; letter-spacing: 0.05em;">AFRIQUE</span>
-                </div>
+            <a class="brand" href="{{ url_for('index') }}">
+                <span class="brand-mark" aria-hidden="true">GF</span>
+                <span class="brand-name">Gestion Foncière</span>
             </a>
-
-            <!-- Toggle Mobile -->
-            <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarEditorial">
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navPrincipale" aria-controls="navPrincipale" aria-expanded="false" aria-label="Ouvrir le menu">
                 <span class="navbar-toggler-icon"></span>
             </button>
 
-            <!-- Navigation Principale -->
-            <div class="collapse navbar-collapse" id="navbarEditorial">
-                <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-1">
-                    <li class="nav-item">
-                        <a class="nav-item-creative {% if request.endpoint == 'index' and not request.args.get('statut') and not request.args.get('type_bien') %}active{% endif %}" href="{{ url_for('index') }}">
-                            Collection
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-item-creative {% if request.args.get('statut') == 'vente' and request.args.get('type_bien') != 'terrain' %}active{% endif %}" href="{{ url_for('index', statut='vente') }}">
-                            Acquisitions
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-item-creative {% if request.args.get('statut') == 'location' %}active{% endif %}" href="{{ url_for('index', statut='location') }}">
-                            Résidences à Louer
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-item-creative {% if request.args.get('type_bien') == 'terrain' %}active{% endif %}" href="{{ url_for('index', type_bien='terrain') }}">
-                            Terrains Titrés
-                        </a>
-                    </li>
+            <div class="collapse navbar-collapse" id="navPrincipale">
+                {% set sur_index = request.endpoint == 'index' %}
+                {% set f_type, f_statut = request.args.get('type_bien'), request.args.get('statut') %}
+                <ul class="navbar-nav nav-main ms-xl-4 me-auto my-2 my-xl-0">
+                    <li class="nav-item"><a class="nav-link {% if sur_index and f_statut == 'vente' and f_type != 'terrain' %}active{% endif %}" href="{{ url_for('index', statut='vente') }}">Acheter</a></li>
+                    <li class="nav-item"><a class="nav-link {% if sur_index and f_statut == 'location' %}active{% endif %}" href="{{ url_for('index', statut='location') }}">Louer</a></li>
+                    <li class="nav-item"><a class="nav-link {% if sur_index and f_type == 'terrain' %}active{% endif %}" href="{{ url_for('index', type_bien='terrain') }}">Terrains</a></li>
                 </ul>
 
-                <!-- Espace & Actions Droite -->
-                <div class="d-flex align-items-center gap-2">
-                    <!-- Switcher Devise (XOF / EUR / USD) pour Investisseurs & Diaspora -->
-                    <div class="currency-toggle-pill d-none d-md-inline-flex" title="Devise d'affichage des prix">
+                <div class="nav-actions d-flex flex-wrap align-items-center gap-2 pb-2 pb-xl-0">
+                    <div class="currency-toggle" role="group" aria-label="Devise d'affichage">
                         <button type="button" class="currency-btn active" data-curr="FCFA" onclick="setGlobalCurrency('FCFA')">FCFA</button>
-                        <button type="button" class="currency-btn" data-curr="EUR" onclick="setGlobalCurrency('EUR')">€ EUR</button>
-                        <button type="button" class="currency-btn" data-curr="USD" onclick="setGlobalCurrency('USD')">$ USD</button>
+                        <button type="button" class="currency-btn" data-curr="EUR" onclick="setGlobalCurrency('EUR')">EUR</button>
+                        <button type="button" class="currency-btn" data-curr="USD" onclick="setGlobalCurrency('USD')">USD</button>
                     </div>
 
                     {% if current_user.is_authenticated %}
-                    <!-- Wishlist avec compteur d'or -->
-                    <a href="{{ url_for('mes_favoris') }}" class="btn-nav-wishlist" title="Mon Espace Favoris">
-                        <i class="fa-solid fa-heart text-danger"></i>
-                        <span class="d-none d-sm-inline">Sélection</span>
-                        <span class="wishlist-count" id="navFavorisCount">{{ favoris_count }}</span>
-                    </a>
-
-                    {% if current_user.is_cooperateur %}
-                    <a href="{{ url_for('ajouter_bien') }}" class="btn-nav-publish">
-                        <i class="fa-solid fa-feather-pointed"></i> Déposer un bien
-                    </a>
+                    {% if current_user.role == 'client' %}
+                    <a href="{{ url_for('mes_favoris') }}" class="btn btn-quiet"><i class="fa-regular fa-heart me-1"></i> Ma sélection <span class="nav-count" id="navFavorisCount">{{ favoris_count }}</span></a>
+                    {% elif current_user.is_cooperateur %}
+                    <a href="{{ url_for('ajouter_bien') }}" class="btn btn-primary">Déposer un bien</a>
                     {% endif %}
-
-                    <!-- Menu Utilisateur Haute Définition -->
                     <div class="dropdown">
-                        <button class="btn btn-surface rounded-pill px-3 py-1 fw-bold small d-flex align-items-center gap-2 border" style="background: var(--color-surface);" type="button" data-bs-toggle="dropdown">
-                            <span class="rounded-circle p-1" style="width: 24px; height: 24px; background: var(--color-gold); color: var(--color-basalt); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800;">
-                                {{ current_user.nom[0]|upper }}
-                            </span>
-                            <span class="d-none d-md-inline">{{ current_user.nom.split(' ')[0] }}</span>
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 mt-2 rounded-4 p-2" style="min-width: 220px;">
-                            <li class="px-3 py-2 border-bottom mb-1">
-                                <div class="fw-bold text-dark small">{{ current_user.nom }}</div>
-                                <div class="text-muted" style="font-size: 11px;">{{ current_user.email }}</div>
-                                <span class="badge mt-1" style="background: var(--color-gold-light); color: var(--color-gold); font-size: 10px; font-weight: 700;">{{ current_user.role|upper }}</span>
-                            </li>
+                        <button class="btn btn-quiet dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">{{ current_user.nom|truncate(18, true, '…') }}</button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li class="px-3 py-1 small text-muted">{{ current_user.email }}</li>
+                            <li><hr class="dropdown-divider"></li>
                             {% if current_user.is_admin %}
-                            <li><a class="dropdown-item py-2 rounded-3" href="{{ url_for('admin_dashboard') }}"><i class="fa-solid fa-shield-halved me-2 text-danger"></i>Administration</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('admin_dashboard') }}">Administration</a></li>
                             {% elif current_user.is_cooperateur %}
-                            <li><a class="dropdown-item py-2 rounded-3" href="{{ url_for('cooperateur_dashboard') }}"><i class="fa-solid fa-building me-2 text-primary"></i>Mes Annonces & Visites</a></li>
-                            <li><a class="dropdown-item py-2 rounded-3" href="{{ url_for('ajouter_bien') }}"><i class="fa-solid fa-plus me-2 text-success"></i>Publier un bien</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('cooperateur_dashboard') }}">Mes biens et visites</a></li>
                             {% else %}
-                            <li><a class="dropdown-item py-2 rounded-3" href="{{ url_for('client_dashboard') }}"><i class="fa-solid fa-heart me-2 text-danger"></i>Ma Sélection & Visites</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('client_dashboard') }}">Ma sélection et mes visites</a></li>
                             {% endif %}
-                            <li><hr class="dropdown-divider my-1"></li>
-                            <li><a class="dropdown-item py-2 rounded-3 text-danger" href="{{ url_for('logout') }}"><i class="fa-solid fa-arrow-right-from-bracket me-2"></i>Déconnexion</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('logout') }}">Se déconnecter</a></li>
                         </ul>
                     </div>
                     {% else %}
-                    <a href="{{ url_for('login') }}" class="btn btn-sm rounded-pill px-3 py-1 fw-bold text-dark" style="border: 1px solid var(--color-hairline);">
-                        Connexion
-                    </a>
-                    <a href="{{ url_for('register') }}" class="btn btn-sm rounded-pill px-3 py-1 fw-bold" style="background: var(--color-basalt); color: #ffffff;">
-                        Rejoindre
-                    </a>
+                    <a href="{{ url_for('login') }}" class="btn btn-quiet">Se connecter</a>
+                    <a href="{{ url_for('register') }}" class="btn btn-primary">Créer un compte</a>
                     {% endif %}
                 </div>
             </div>
         </div>
     </nav>
 
-    <!-- Hero Scénographique -->
     {% block hero %}{% endblock %}
 
     <!-- Contenu Principal -->
@@ -145,20 +93,20 @@
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
                     {% for category, message in messages %}
-                        <div class="alert alert-{{ category if category != 'error' else 'danger' }} alert-dismissible fade show rounded-4 shadow-sm border-0 d-flex align-items-center gap-2 mb-4" role="alert" style="background: var(--color-surface); border-left: 4px solid {% if category == 'success' %}var(--color-emerald){% elif category == 'danger' or category == 'error' %}#ef4444{% else %}var(--color-gold){% endif %} !important;">
-                            <i class="fa-solid {% if category == 'success' %}fa-circle-check text-success{% elif category == 'danger' or category == 'error' %}fa-circle-exclamation text-danger{% else %}fa-circle-info text-warning{% endif %} fs-5"></i>
-                            <div class="fw-semibold small text-dark">{{ message }}</div>
-                            <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
+                        {% set type = 'danger' if category == 'error' else category %}
+                        <div class="alert alert-{{ type }} alert-dismissible" role="{{ 'alert' if type == 'danger' else 'status' }}">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
                         </div>
                     {% endfor %}
                 {% endif %}
             {% endwith %}
 
             {% if current_user.is_authenticated and not current_user.email_verifie %}
-            <form method="POST" action="{{ url_for('renvoyer_verification') }}" class="alert alert-warning rounded-4 d-flex flex-wrap align-items-center gap-2 mb-4 small">
+            <form method="POST" action="{{ url_for('renvoyer_verification') }}" class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <span>Confirmez votre adresse <strong>{{ current_user.email }}</strong> avec le lien reçu par email pour consulter vos demandes de visite.</span>
-                <button type="submit" class="btn btn-sm btn-outline-dark rounded-pill ms-auto">Renvoyer le lien</button>
+                <button type="submit" class="btn btn-sm btn-quiet ms-auto">Renvoyer le lien</button>
             </form>
             {% endif %}
 
@@ -166,69 +114,36 @@
         </div>
     </main>
 
-    <!-- Footer Patrimoine & Terres d'Afrique -->
-    <footer class="footer-patrimoine mt-auto">
+    <footer class="site-footer">
         <div class="container">
-            <div class="row g-4 mb-5">
-                <div class="col-lg-4 col-md-6">
-                    <div class="d-flex align-items-center gap-2 mb-3">
-                        <div class="brand-emblem" style="width: 36px; height: 36px; font-size: 0.95rem;">
-                            <span>G✦F</span>
-                        </div>
-                        <span class="font-display h5 text-white mb-0">Gestion<span style="color: var(--color-gold);">.</span>Foncière <small class="fs-6 text-muted">AFRIQUE</small></span>
+            <div class="row g-4">
+                <div class="col-lg-5">
+                    <div class="brand mb-3">
+                <span class="brand-mark" aria-hidden="true">GF</span>
+                <span class="brand-name">Gestion Foncière</span>
                     </div>
-                    <p class="small text-secondary mb-4 pe-lg-4" style="line-height: 1.7;">
-                        L'art de sécuriser la propriété et de certifier les plus beaux domaines titrés (TF, ACD, CPF, UPID) au Sénégal, Côte d'Ivoire, Cameroun, Bénin, Rwanda et Togo, sous haute vigilance notariale et topographique.
-                    </p>
-                    <div class="small text-secondary">
-                        <div><i class="fa-solid fa-phone me-2" style="color: var(--color-gold);"></i> +221 33 800 00 00 / +225 27 20 00 00</div>
-                        <div class="mt-1"><i class="fa-solid fa-envelope me-2" style="color: var(--color-gold);"></i> conciergerie@gestionfonciere.africa</div>
-                    </div>
+                    <p class="mb-3" style="max-width: 44ch;">Terrains et biens immobiliers en Afrique, avec l'état de vérification de chaque titre : notaire, géomètre, bornage et absence de litige.</p>
+                    <div>+221 33 800 00 00</div>
+                    <a href="mailto:conciergerie@gestionfonciere.africa">conciergerie@gestionfonciere.africa</a>
                 </div>
-
-                <div class="col-lg-2 col-md-3 col-6 footer-patrimoine-links">
-                    <div class="footer-patrimoine-heading">Régimes Titrés</div>
+                <nav class="col-6 col-lg-3" aria-labelledby="pied-pays">
+                    <h2 id="pied-pays">Par pays</h2>
                     <ul class="list-unstyled mb-0">
-                        {% for code in ('titre_foncier', 'acd', 'cpf', 'upid') %}
-                        <li><a href="{{ url_for('index', regime=code) }}">{{ regimes[code] }}</a></li>
+                        {% for nom in pays_disponibles %}
+                        <li><a href="{{ url_for('index', pays=nom) }}">{{ nom }}</a></li>
                         {% endfor %}
-                        <li><a href="{{ url_for('index', certifie='1') }}">Titres Vérifiés & Audités</a></li>
                     </ul>
-                </div>
-
-                <div class="col-lg-2 col-md-3 col-6 footer-patrimoine-links">
-                    <div class="footer-patrimoine-heading">Hubs Panafricains</div>
+                </nav>
+                <nav class="col-6 col-lg-4" aria-labelledby="pied-regime">
+                    <h2 id="pied-regime">Par régime foncier</h2>
                     <ul class="list-unstyled mb-0">
-                        <li><a href="{{ url_for('index', pays='Sénégal') }}">🇸🇳 Sénégal (Dakar & Saly)</a></li>
-                        <li><a href="{{ url_for('index', pays='Côte d\'Ivoire') }}">🇨🇮 Côte d'Ivoire (Abidjan)</a></li>
-                        <li><a href="{{ url_for('index', pays='Cameroun') }}">🇨🇲 Cameroun (Douala, Kribi)</a></li>
-                        <li><a href="{{ url_for('index', pays='Bénin') }}">🇧🇯 Bénin (Cotonou, Ouidah)</a></li>
-                        <li><a href="{{ url_for('index', pays='Rwanda') }}">🇷🇼 Rwanda (Kigali)</a></li>
-                        <li><a href="{{ url_for('index', pays='Togo') }}">🇹🇬 Togo (Lomé)</a></li>
+                        {% for code, label in regimes.items() %}
+                        <li><a href="{{ url_for('index', regime=code) }}">{{ label }}</a></li>
+                        {% endfor %}
                     </ul>
-                </div>
-
-                <div class="col-lg-4 col-md-12">
-                    <div class="footer-patrimoine-heading">Vigilance Cadastrale & Anti-Double Vente</div>
-                    <p class="small text-secondary mb-3" style="line-height: 1.6;">
-                        Chaque dossier subit une triple vérification : Livre Foncier national, bornage contradictoire par Géomètre-Expert agréé et certification notariée de non-litige.
-                    </p>
-                    <div class="p-3 rounded-3" style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(197, 155, 83, 0.25);">
-                        <div class="d-flex align-items-center gap-3">
-                            <i class="fa-solid fa-shield-halved fs-2" style="color: var(--color-gold);"></i>
-                            <div class="small">
-                                <strong class="text-white">Sécurité Foncière Garantie 100%</strong><br>
-                                <span class="text-secondary">Protection renforcée pour acheteurs locaux, institutionnels et diaspora africaine.</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                </nav>
             </div>
-
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-center pt-4 border-top border-secondary border-opacity-25 small text-secondary">
-                <span>© 2026 Gestion Foncière Afrique. Tous droits patrimoniaux réservés.</span>
-                <span class="mt-2 mt-md-0 font-monospace">Architecture numérique par <strong class="text-white">zorbeur</strong></span>
-            </div>
+            <div class="site-footer-end">© 2026 Gestion Foncière Afrique. Réalisé par zorbeur.</div>
         </div>
     </footer>
 
@@ -280,7 +195,7 @@
             const suffix = isLocation ? '/mois' : '';
 
             if (el.classList.contains('price-display-formatted')) {
-                el.innerHTML = `${formatNumberSpace(converted)} <span class="estate-currency-suffix" style="color: var(--color-gold); font-size: 0.85em;">${symbol}${suffix}</span>`;
+                el.innerHTML = `${formatNumberSpace(converted)} <span class="estate-currency-suffix">${symbol}${suffix}</span>`;
             } else {
                 el.textContent = `${formatNumberSpace(converted)} ${symbol}${suffix}`;
             }

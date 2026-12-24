@@ -172,7 +172,7 @@ def test_visite(app, login, bien):
     url = f'/api/demande_visite/{demande}/statut'
     assert login('coop2').post(url, json={'statut': 'confirmee'}).status_code == 403
     assert login('coop').post(url, json={'statut': 'confirmee'}).json['success']
-    assert 'Visite Confirmée' in login('client').get('/client/dashboard').get_data(as_text=True)
+    assert 'Confirmée' in login('client').get('/client/dashboard').get_data(as_text=True)
 
 
 # --- Exploitation -------------------------------------------------------------

@@ -1,17 +1,14 @@
 {% extends "base.html" %}
 
-{% block title %}Connexion Sécurisée - Gestion Foncière{% endblock %}
+{% block title %}Connexion - Gestion Foncière{% endblock %}
 
 {% block content %}
 <div class="container py-3">
     <div class="auth-sanctuary">
         <!-- Monogramme & Titre -->
-        <div class="text-center mb-4">
-            <div class="brand-emblem mx-auto mb-3" style="width: 52px; height: 52px; font-size: 1.35rem;">
-                <span>G✦F</span>
-            </div>
-            <h1 class="h3 font-display fw-bold text-dark mb-1">Espace Patrimonial</h1>
-            <p class="text-muted small">Accédez à votre sélection privée et gestion foncière</p>
+        <div class="mb-4">
+            <h1>Connexion</h1>
+            <p class="text-muted small">Retrouvez votre sélection, vos visites et vos annonces.</p>
         </div>
 
         <!-- Formulaire -->
@@ -19,9 +16,9 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <!-- Email -->
             <div class="mb-3">
-                <label for="email" class="form-label small fw-bold text-dark mb-1">Identifiant Email</label>
+                <label for="email" class="form-label">Adresse email</label>
                 <div class="auth-field-row">
-                    <i class="fa-regular fa-envelope" style="color: var(--color-gold);"></i>
+                    <i class="fa-regular fa-envelope"></i>
                     <input type="email" class="auth-field-control" id="email" name="email" 
                            placeholder="nom@exemple.sn" required autofocus>
                 </div>
@@ -30,13 +27,13 @@
             <!-- Mot de passe -->
             <div class="mb-3">
                 <div class="d-flex justify-content-between align-items-center mb-1">
-                    <label for="password" class="form-label small fw-bold text-dark mb-0">Mot de passe</label>
+                    <label for="password" class="form-label mb-0">Mot de passe</label>
                     <a href="{{ url_for('mot_de_passe_oublie') }}" class="small text-muted text-decoration-none">
-                        Code oublié ?
+                        Mot de passe oublié ?
                     </a>
                 </div>
                 <div class="auth-field-row">
-                    <i class="fa-solid fa-lock" style="color: var(--color-gold);"></i>
+                    <i class="fa-solid fa-lock"></i>
                     <input type="password" class="auth-field-control" id="password" name="password" 
                            placeholder="••••••••" required>
                     <button type="button" class="btn btn-link text-muted p-0 border-0" id="togglePasswordBtn">
@@ -49,43 +46,32 @@
             <div class="form-check mb-4">
                 <input class="form-check-input" type="checkbox" id="rememberMe" name="remember" value="1">
                 <label class="form-check-label small text-muted" for="rememberMe">
-                    Maintenir la session sécurisée active
+                    Rester connecté
                 </label>
             </div>
 
             <!-- Bouton Authentification -->
-            <button type="submit" class="btn-auth-master">
-                <span>Accéder à mon espace</span>
-                <i class="fa-solid fa-arrow-right-long ms-2"></i>
-            </button>
+            <button type="submit" class="btn btn-primary btn-lg w-100 fs-6">Se connecter</button>
         </form>
 
         <!-- Inscription -->
         <div class="text-center pt-3 mt-4 border-top">
             <p class="small text-muted mb-0">
-                Vous ne disposez pas d'accès ? 
-                <a href="{{ url_for('register') }}" class="fw-bold" style="color: var(--color-gold);">
-                    Ouvrir un compte foncier
+                Pas encore de compte ? 
+                <a href="{{ url_for('register') }}" class="fw-bold">
+                    Créer un compte
                 </a>
             </p>
         </div>
 
         {% if demo_mode %}
         <!-- Accès Démo 1 Clic -->
-        <div class="mt-4 p-3 rounded-3 border" style="background: var(--color-surface-soft); border-color: var(--color-hairline-gold) !important;">
-            <div class="small fw-bold text-dark mb-2 d-flex align-items-center gap-2">
-                <i class="fa-solid fa-bolt" style="color: var(--color-gold);"></i> Remplissage Test Rapide (1 clic) :
-            </div>
+        <div class="border-top mt-4 pt-3">
+            <p class="small text-muted mb-2">Comptes de démonstration</p>
             <div class="d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-xs rounded-pill py-1 px-2 border" style="background: #ffffff; font-size: 0.775rem;" onclick="fillCredentials('admin@example.com', 'Passer123')">
-                    <span class="badge bg-danger rounded-pill me-1">Admin</span> admin@example.com
-                </button>
-                <button type="button" class="btn btn-xs rounded-pill py-1 px-2 border" style="background: #ffffff; font-size: 0.775rem;" onclick="fillCredentials('cooperateur@example.com', 'Passer123')">
-                    <span class="badge rounded-pill me-1" style="background: var(--color-gold); color: #ffffff;">Coop</span> cooperateur@example.com
-                </button>
-                <button type="button" class="btn btn-xs rounded-pill py-1 px-2 border" style="background: #ffffff; font-size: 0.775rem;" onclick="fillCredentials('client@example.com', 'Passer123')">
-                    <span class="badge bg-secondary rounded-pill me-1">Client</span> client@example.com
-                </button>
+                {% for role, email in (('Administrateur', 'admin'), ('Coopérateur', 'cooperateur'), ('Client', 'client')) %}
+                <button type="button" class="btn btn-sm btn-quiet" onclick="fillCredentials('{{ email }}@example.com', 'Passer123')">{{ role }}</button>
+                {% endfor %}
             </div>
         </div>
         {% endif %}

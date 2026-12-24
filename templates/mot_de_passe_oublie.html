@@ -5,20 +5,20 @@
 {% block content %}
 <div class="container py-3">
     <div class="auth-sanctuary">
-        <h1 class="h3 font-display fw-bold text-dark mb-1 text-center">Mot de passe oublié</h1>
-        <p class="text-muted small text-center mb-4">Indiquez votre adresse : nous vous enverrons un lien valable une heure.</p>
+        <h1>Mot de passe oublié</h1>
+        <p class="text-muted small mb-4">Indiquez votre adresse : nous vous enverrons un lien valable une heure.</p>
         <form method="POST">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="mb-3">
-                <label for="email" class="form-label small fw-bold text-dark mb-1">Adresse email</label>
+                <label for="email" class="form-label">Adresse email</label>
                 <div class="auth-field-row">
                     <input type="email" class="auth-field-control" id="email" name="email" required autocomplete="email" autofocus>
                 </div>
             </div>
-            <button type="submit" class="btn-auth-master"><span>Recevoir le lien</span></button>
+            <button type="submit" class="btn btn-primary btn-lg w-100 fs-6">Recevoir le lien</button>
         </form>
         <div class="text-center pt-3 mt-4 border-top small">
-            <a href="{{ url_for('login') }}" class="fw-bold" style="color: var(--color-gold);">Retour à la connexion</a>
+            <a href="{{ url_for('login') }}" class="fw-bold">Retour à la connexion</a>
         </div>
     </div>
 </div>

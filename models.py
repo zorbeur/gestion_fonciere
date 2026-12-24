@@ -24,6 +24,11 @@ REGIMES = {
     'coutumier_purge': 'Droit Coutumier Approuvé & Purgé',
 }
 
+REGIMES_COURTS = {
+    'titre_foncier': 'Titre foncier', 'acd': 'ACD', 'cpf': 'CPF',
+    'upid': 'UPID', 'bail': 'Bail emphytéotique', 'coutumier_purge': 'Droit coutumier',
+}
+
 
 def utcnow():
     """UTC naïf : MySQL DATETIME ne stocke pas de fuseau."""

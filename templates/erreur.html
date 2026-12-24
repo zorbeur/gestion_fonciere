@@ -3,11 +3,9 @@
 {% block title %}Erreur {{ code }} - Gestion Foncière{% endblock %}
 
 {% block content %}
-<div class="text-center py-5 bg-white rounded-4 border shadow-sm my-4">
-    <div class="display-3 font-display fw-bold" style="color: var(--color-gold);">{{ code }}</div>
-    <p class="text-muted mb-4">{{ message }}</p>
-    <a href="{{ url_for('index') }}" class="btn rounded-pill px-4 py-2 font-display fw-bold" style="background: var(--color-basalt); color: #ffffff;">
-        Retour à la collection
-    </a>
+<div class="panel empty my-4">
+    <h1 class="h3">{{ message }}</h1>
+    <p>Erreur {{ code }}</p>
+    <a href="{{ url_for('index') }}" class="btn btn-primary">Voir les biens</a>
 </div>
 {% endblock %}

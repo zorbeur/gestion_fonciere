@@ -5,6 +5,8 @@
     {% endfor %}
 {% endmacro %}
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="panel">
+<h2>Description</h2>
 <div class="mb-3">
     <label for="titre" class="form-label">Titre</label>
     <input type="text" class="form-control" id="titre" name="titre" maxlength="100" value="{{ valeurs.get('titre', '') }}" required>
@@ -13,7 +15,7 @@
     <label for="description" class="form-label">Description</label>
     <textarea class="form-control" id="description" name="description" rows="4" required>{{ valeurs.get('description', '') }}</textarea>
 </div>
-<div class="row g-3 mb-3">
+<div class="row g-3">
     <div class="col-md-6">
         <label for="type_bien" class="form-label">Type de bien</label>
         <select class="form-select" id="type_bien" name="type_bien" required>
@@ -36,6 +38,29 @@
         <label for="superficie" class="form-label">Superficie (m²)</label>
         <input type="number" class="form-control" id="superficie" name="superficie" min="1" step="any" value="{{ valeurs.get('superficie', '') }}" required>
     </div>
+</div>
+</div>
+
+<div class="panel">
+<h2>Titre de propriété</h2>
+<div class="row g-3">
+    <div class="col-md-6">
+        <label for="regime_foncier" class="form-label">Régime foncier</label>
+        <select class="form-select" id="regime_foncier" name="regime_foncier" required>
+            <option value="">Sélectionner...</option>
+            {{ options(regimes, valeurs.get('regime_foncier')) }}
+        </select>
+    </div>
+    <div class="col-md-6">
+        <label for="numero_titre" class="form-label">N° de titre (si délivré)</label>
+        <input type="text" class="form-control" id="numero_titre" name="numero_titre" maxlength="100" value="{{ valeurs.get('numero_titre') or '' }}">
+    </div>
+</div>
+</div>
+
+<div class="panel">
+<h2>Localisation</h2>
+<div class="row g-3 mb-3">
     <div class="col-md-6">
         <label for="pays" class="form-label">Pays</label>
         <select class="form-select" id="pays" name="pays" required>
@@ -49,21 +74,9 @@
         <label for="ville" class="form-label">Ville</label>
         <input type="text" class="form-control" id="ville" name="ville" maxlength="100" value="{{ valeurs.get('ville', '') }}" required>
     </div>
-    <div class="col-md-6">
-        <label for="regime_foncier" class="form-label">Régime foncier</label>
-        <select class="form-select" id="regime_foncier" name="regime_foncier" required>
-            <option value="">Sélectionner...</option>
-            {{ options(regimes, valeurs.get('regime_foncier')) }}
-        </select>
-    </div>
-    <div class="col-md-6">
-        <label for="numero_titre" class="form-label">N° de titre (si délivré)</label>
-        <input type="text" class="form-control" id="numero_titre" name="numero_titre" maxlength="100" value="{{ valeurs.get('numero_titre') or '' }}">
-    </div>
 </div>
-<div class="mb-3">
-    <label class="form-label">Localisation</label>
-    <div id="map" style="height: 400px;" class="mb-2 rounded-3"></div>
+    <p class="form-text mt-0">Cliquez sur la carte pour placer le bien.</p>
+    <div id="map" style="height: 360px;" class="mb-3 rounded-3"></div>
     <div class="row">
         <div class="col-md-6">
             <label for="latitude" class="form-label">Latitude</label>
@@ -74,5 +87,5 @@
             <input type="number" class="form-control" id="longitude" name="longitude" step="any" min="-180" max="180" value="{{ valeurs.get('longitude', '') }}" required>
         </div>
     </div>
-    <div class="form-text">Cliquez sur la carte pour définir la position</div>
+
 </div>
