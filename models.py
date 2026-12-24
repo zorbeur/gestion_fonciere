@@ -1,4 +1,6 @@
 # models.py
+import hashlib
+
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
 from datetime import datetime, timezone
@@ -45,6 +47,7 @@ class Utilisateur(db.Model, UserMixin):
     email = db.Column(db.String(100), unique=True, nullable=False)
     telephone = db.Column(db.String(30), nullable=True)
     mot_de_passe = db.Column(db.String(512), nullable=False)
+    email_verifie = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     role = db.Column(db.String(50), nullable=False, default='client')
     date_inscription = db.Column(db.DateTime, default=utcnow)
     biens = db.relationship('Bien', backref='proprietaire', lazy=True, cascade='all, delete-orphan')
@@ -53,7 +56,12 @@ class Utilisateur(db.Model, UserMixin):
         return f"<Utilisateur {self.nom}>"
 
     def get_id(self):
-        return str(self.id)
+        # L'empreinte lie la session au mot de passe : le changer déconnecte tous les appareils
+        return f'{self.id}:{self.empreinte_mot_de_passe}'
+
+    @property
+    def empreinte_mot_de_passe(self):
+        return hashlib.sha256(self.mot_de_passe.encode()).hexdigest()[:24]
 
     def set_password(self, password):
         self.mot_de_passe = generate_password_hash(password)

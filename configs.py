@@ -45,6 +45,13 @@ def _database_uri():
     )
 
 
+def _smtp_security():
+    mode = (os.environ.get('SMTP_SECURITY') or 'starttls').strip().lower()
+    if mode not in ('starttls', 'ssl', 'none'):
+        raise RuntimeError('SMTP_SECURITY doit valoir starttls, ssl ou none.')
+    return mode
+
+
 class Config:
     DEBUG = env_bool('DEBUG')
     SECRET_KEY = _secret_key(DEBUG)
@@ -67,6 +74,23 @@ class Config:
     # Téléversements
     UPLOAD_FOLDER = os.environ.get('UPLOAD_FOLDER') or os.path.join(BASE_DIR, 'static', 'uploads')
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 Mo par requête
+
+    # Emails : sans SMTP_HOST, rien n'est envoyé (contenu journalisé en debug)
+    PUBLIC_URL = (os.environ.get('PUBLIC_URL') or 'http://localhost:5000').rstrip('/')
+    SMTP_HOST = os.environ.get('SMTP_HOST', '')
+    SMTP_PORT = int(os.environ.get('SMTP_PORT') or 587)
+    SMTP_SECURITY = _smtp_security()
+    SMTP_USER = os.environ.get('SMTP_USER', '')
+    SMTP_PASSWORD = os.environ.get('SMTP_PASSWORD', '')
+    MAIL_FROM = os.environ.get('MAIL_FROM') or 'Gestion Foncière <no-reply@localhost>'
+
+    # Limitation des tentatives : Redis partage les compteurs entre workers ;
+    # s'il tombe, chaque worker compte en mémoire plutôt que de bloquer le site
+    RATELIMIT_STORAGE_URI = os.environ.get('RATELIMIT_STORAGE_URI') or 'memory://'
+    RATELIMIT_IN_MEMORY_FALLBACK_ENABLED = True
+
+    # Nombre de reverse proxies de confiance devant l'application (X-Forwarded-*)
+    TRUSTED_PROXIES = int(os.environ.get('TRUSTED_PROXIES') or 0)
 
     # Application
     DEFAULT_WHATSAPP_NUMBER = os.environ.get('DEFAULT_WHATSAPP_NUMBER', '+221770000000')

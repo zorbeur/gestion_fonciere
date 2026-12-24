@@ -14,5 +14,5 @@ venv
 tests
 requirements-dev.txt
 Dockerfile
-docker-compose.yml
+docker-compose*.yml
 README.md

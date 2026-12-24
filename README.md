@@ -73,6 +73,7 @@ L'application est servie sur `http://localhost:5000` (port modifiable via `PORT`
 | Service | Image | Persistance |
 | :--- | :--- | :--- |
 | `web` | Python 3.13 / Gunicorn, utilisateur non-root | volume `uploads_data` |
+| `redis` | Redis 8, compteurs anti-force brute | aucune |
 | `db` | MySQL 8.4 LTS, non exposé sur l'hôte | volume `db_data` |
 
 ```bash
@@ -84,7 +85,26 @@ docker compose down                             # arrêt (ajouter -v EFFACE les 
 
 `MYSQL_PASSWORD` n'est pris en compte qu'à la création du volume `db_data` : le modifier ensuite dans `.env` ne change pas le mot de passe en base.
 
-**En production** : placer un reverse proxy TLS (Caddy, Traefik, Nginx) devant le port 5000, passer `SESSION_COOKIE_SECURE=true` et laisser `DEMO_MODE=false`.
+#### Emails
+
+Renseigner les variables `SMTP_*`, `MAIL_FROM` et `PUBLIC_URL` dans `.env`. En développement, Mailpit capture tous les messages sur `http://localhost:8025` :
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+```
+
+Les liens de confirmation durent 24 h, ceux de réinitialisation 1 h et ne servent qu'une fois. Changer de mot de passe ferme toutes les sessions.
+
+#### Limitation des tentatives
+
+| Action | Limites |
+| :--- | :--- |
+| Connexion (échecs seulement) | 5 / 15 min par email et IP, 60 / h par IP, 100 / jour par email |
+| Mot de passe oublié | 3 / h par email, 20 / h par IP |
+| Inscription | 20 / h par IP |
+| Renvoi du lien de confirmation | 3 / h par compte |
+
+**En production** : placer un reverse proxy TLS (Caddy, Traefik, Nginx) devant le port 5000, passer `SESSION_COOKIE_SECURE=true`, `PUBLIC_URL=https://…` et `TRUSTED_PROXIES=1` (le proxy doit transmettre `X-Forwarded-For`, `X-Forwarded-Proto` et `X-Forwarded-Host`), restreindre le port 5000 au proxy et laisser `DEMO_MODE=false`.
 
 ### Option 2 : Installation locale (Python 3.10+, MySQL 8+)
 

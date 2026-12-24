@@ -8,6 +8,9 @@ os.environ.update(
     DEMO_MODE='false',
     SESSION_COOKIE_SECURE='false',
     DATABASE_URL='sqlite://',
+    RATELIMIT_STORAGE_URI='memory://',
+    SMTP_HOST='smtp.test',
+    PUBLIC_URL='https://foncier.test',
     UPLOAD_FOLDER=tempfile.mkdtemp(prefix='gf-uploads-'),
 )
 
@@ -16,6 +19,8 @@ from flask import g  # noqa: E402
 from flask.testing import FlaskClient  # noqa: E402
 
 from app import app as flask_app  # noqa: E402
+import mailer  # noqa: E402
+from comptes import limiter  # noqa: E402
 from models import Bien, Utilisateur, db  # noqa: E402
 
 PASSWORD = 'motdepasse'
@@ -34,6 +39,7 @@ def app():
     flask_app.test_client_class = ClientIsole
     flask_app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
     with flask_app.app_context():
+        limiter.reset()
         db.create_all()
         yield flask_app
         db.session.remove()
@@ -44,7 +50,7 @@ def app():
 def users(app):
     crees = {}
     for cle, role in (('admin', 'admin'), ('coop', 'cooperateur'), ('coop2', 'cooperateur'), ('client', 'client')):
-        user = Utilisateur(nom=cle, email=f'{cle}@example.com', role=role)
+        user = Utilisateur(nom=cle, email=f'{cle}@example.com', role=role, email_verifie=True)
         user.set_password(PASSWORD)
         db.session.add(user)
         crees[cle] = user
@@ -61,6 +67,14 @@ def login(app, users):
         assert r.status_code == 302
         return client
     return _login
+
+
+@pytest.fixture
+def boite(monkeypatch):
+    """Capture les emails au lieu de contacter un serveur SMTP."""
+    messages = []
+    monkeypatch.setattr(mailer, '_transmettre', lambda message, cfg: messages.append(message))
+    return messages
 
 
 @pytest.fixture

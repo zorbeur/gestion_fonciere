@@ -13,8 +13,13 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import joinedload, selectinload
+from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from cli import register_cli
+from comptes import (cle_email, cle_email_ip, envoyer_confirmation_changement, envoyer_reinitialisation,
+                     envoyer_verification, limiter, utilisateur_reinitialisation,
+                     utilisateur_verification)
 from configs import Config
 from models import (PAYS, REGIMES, ROLES, STATUTS, TYPES_BIEN, Bien, DemandeVisite, Favori, Media,
                     Utilisateur, db, utcnow)
@@ -23,11 +28,17 @@ from services import (FormulaireInvalide, enregistrer_media, lire_formulaire_aud
 
 app = Flask(__name__)
 app.config.from_object(Config)
+if app.config['TRUSTED_PROXIES']:
+    n = app.config['TRUSTED_PROXIES']
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=n, x_proto=n, x_host=n)
+
+HASH_FACTICE = generate_password_hash('compte inexistant')
 
 # Initialisation des extensions
 db.init_app(app)
 migrate = Migrate(app, db)
 csrf = CSRFProtect(app)
+limiter.init_app(app)
 register_cli(app)
 
 login_manager = LoginManager()
@@ -41,7 +52,9 @@ os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
 @login_manager.user_loader
 def load_user(user_id):
-    return db.session.get(Utilisateur, int(user_id))
+    identifiant, _, empreinte = user_id.partition(':')
+    user = db.session.get(Utilisateur, int(identifiant))
+    return user if user and user.empreinte_mot_de_passe == empreinte else None
 
 
 def role_required(role):
@@ -87,6 +100,11 @@ def page_introuvable(_):
 @app.errorhandler(413)
 def fichier_trop_volumineux(_):
     return erreur('Envoi trop volumineux : 16 Mo maximum par requête.', 413)
+
+
+@app.errorhandler(429)
+def trop_de_tentatives(_):
+    return erreur('Trop de tentatives. Patientez quelques minutes avant de réessayer.', 429)
 
 
 @app.errorhandler(CSRFError)
@@ -205,7 +223,15 @@ def index():
     )
 
 
+def echec_connexion(reponse):
+    """Un échec réaffiche le formulaire (200) ; une réussite redirige (302) et n'est pas décomptée."""
+    return reponse.status_code == 200
+
+
 @app.route('/login', methods=['GET', 'POST'])
+@limiter.limit('5 per 15 minutes', key_func=cle_email_ip, methods=['POST'], deduct_when=echec_connexion)
+@limiter.limit('60 per hour', methods=['POST'], deduct_when=echec_connexion)
+@limiter.limit('100 per day', key_func=cle_email, methods=['POST'], deduct_when=echec_connexion)
 def login():
     if current_user.is_authenticated:
         return redirect(url_for('index'))
@@ -221,7 +247,10 @@ def login():
 
         user = Utilisateur.query.filter_by(email=email).first()
 
-        if user and user.check_password(password):
+        # Même coût de calcul que l'email existe ou non
+        mot_de_passe_ok = check_password_hash(user.mot_de_passe if user else HASH_FACTICE, password)
+
+        if user and mot_de_passe_ok:
             login_user(user, remember='remember' in request.form)
             next_page = redirection_sure(request.args.get('next'))
             flash('Connexion réussie !', 'success')
@@ -232,6 +261,7 @@ def login():
     return render_template('login.html')
 
 @app.route('/register', methods=['GET', 'POST'])
+@limiter.limit('20 per hour', methods=['POST'])
 def register():
     if current_user.is_authenticated:
         return redirect(url_for('index'))
@@ -271,7 +301,8 @@ def register():
             user.set_password(password)
             db.session.add(user)
             db.session.commit()
-            flash('Inscription réussie ! Vous pouvez maintenant vous connecter.', 'success')
+            envoyer_verification(user)
+            flash('Inscription réussie ! Connectez-vous, puis confirmez votre adresse avec le lien reçu par email.', 'success')
             return redirect(url_for('login'))
         except SQLAlchemyError:
             db.session.rollback()
@@ -279,6 +310,71 @@ def register():
             flash('Une erreur est survenue lors de l\'inscription', 'danger')
 
     return render_template('register.html')
+
+
+@app.route('/verifier_email/<jeton>')
+@login_required
+def verifier_email(jeton):
+    # Connexion exigée : sans elle, la victime d'une inscription frauduleuse à son adresse
+    # validerait le compte du fraudeur d'un simple clic
+    user = utilisateur_verification(jeton)
+    if user is None or user.id != current_user.id:
+        flash('Lien de confirmation invalide, expiré ou destiné à un autre compte.', 'danger')
+    else:
+        user.email_verifie = True
+        db.session.commit()
+        flash('Adresse email confirmée, merci !', 'success')
+    return redirect(url_for('index'))
+
+
+@app.route('/renvoyer_verification', methods=['POST'])
+@login_required
+@limiter.limit('3 per hour', key_func=lambda: f'user:{current_user.id}')
+def renvoyer_verification():
+    if not current_user.email_verifie:
+        envoyer_verification(current_user)
+        flash('Un nouveau lien de confirmation vous a été envoyé.', 'success')
+    return redirect(url_for('index'))
+
+
+@app.route('/mot_de_passe_oublie', methods=['GET', 'POST'])
+@limiter.limit('20 per hour', methods=['POST'])
+@limiter.limit('3 per hour', key_func=cle_email, methods=['POST'])
+def mot_de_passe_oublie():
+    if request.method == 'POST':
+        email = (request.form.get('email') or '').strip().lower()
+        user = Utilisateur.query.filter_by(email=email).first()
+        if user:
+            envoyer_reinitialisation(user)
+        # Réponse identique dans tous les cas : ne pas révéler quels emails ont un compte
+        flash('Si un compte existe pour cette adresse, un lien de réinitialisation vient de lui être envoyé.', 'info')
+        return redirect(url_for('login'))
+    return render_template('mot_de_passe_oublie.html')
+
+
+@app.route('/reinitialiser_mot_de_passe/<jeton>', methods=['GET', 'POST'])
+@limiter.limit('30 per hour', methods=['POST'])
+def reinitialiser_mot_de_passe(jeton):
+    user = utilisateur_reinitialisation(jeton)
+    if user is None:
+        flash('Lien de réinitialisation invalide, expiré ou déjà utilisé.', 'danger')
+        return redirect(url_for('mot_de_passe_oublie'))
+
+    if request.method == 'POST':
+        password = request.form.get('password') or ''
+        if len(password) < 8:
+            flash('Le mot de passe doit contenir au moins 8 caractères', 'danger')
+        elif password != request.form.get('confirm_password'):
+            flash('Les mots de passe ne correspondent pas', 'danger')
+        else:
+            user.set_password(password)
+            user.email_verifie = True  # le lien reçu prouve la possession de l'adresse
+            db.session.commit()
+            envoyer_confirmation_changement(user)
+            flash('Mot de passe modifié. Vous pouvez vous connecter.', 'success')
+            return redirect(url_for('login'))
+    return render_template('reinitialiser_mot_de_passe.html')
+
 
 @app.route('/admin/dashboard')
 @login_required
@@ -429,7 +525,10 @@ def cooperateur_dashboard():
 @role_required('client')
 def client_dashboard():
     favoris = Favori.query.filter_by(user_id=current_user.id).order_by(Favori.date_ajout.desc()).all()
-    demandes = DemandeVisite.query.filter_by(email=current_user.email).order_by(DemandeVisite.date_creation.desc()).all()
+    # Les visites sont rattachées par email : ne les montrer qu'à son propriétaire avéré
+    demandes = []
+    if current_user.email_verifie:
+        demandes = DemandeVisite.query.filter_by(email=current_user.email).order_by(DemandeVisite.date_creation.desc()).all()
     return render_template('client_dashboard.html', favoris=favoris, demandes=demandes)
 
 @app.route('/mes_favoris')
@@ -619,7 +718,7 @@ def create_admin():
             return redirect(url_for('create_admin'))
 
         try:
-            admin = Utilisateur(nom=nom, email=email, role='admin')
+            admin = Utilisateur(nom=nom, email=email, role='admin', email_verifie=True)
             admin.set_password(password)
             db.session.add(admin)
             db.session.commit()

@@ -22,7 +22,7 @@ def get_bien(bien_id):
 
 # --- Authentification et sécurité ------------------------------------------
 
-def test_inscription_admin_refusee(app):
+def test_inscription_admin_refusee(app, boite):
     donnees = {'nom': 'X', 'email': 'x@example.com', 'password': 'motdepasse', 'role': 'admin'}
     app.test_client().post('/register', data=donnees)
     assert Utilisateur.query.count() == 0

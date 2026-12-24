@@ -40,7 +40,8 @@ DEMO_BIENS = [
 def _creer_utilisateur(nom, email, role, password, telephone=None):
     user = Utilisateur.query.filter_by(email=email).first()
     if user is None:
-        user = Utilisateur(nom=nom, email=email, role=role, telephone=telephone)
+        user = Utilisateur(nom=nom, email=email, role=role, telephone=telephone,
+                           email_verifie=True)
         user.set_password(password)
         db.session.add(user)
     return user
