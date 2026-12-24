@@ -17,6 +17,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 import geometrie
 import notifications
+import zone
 from cli import register_cli
 from comptes import (cle_email, cle_email_ip, envoyer_confirmation_changement, envoyer_reinitialisation,
                      envoyer_verification, limiter, role_required, utilisateur_reinitialisation,
@@ -143,7 +144,8 @@ def inject_global_vars():
         regimes_courts=REGIMES_COURTS,
         types_bien=TYPES_BIEN,
         statuts=STATUTS,
-        types_document=TYPES_DOCUMENT
+        types_document=TYPES_DOCUMENT,
+        zone={'limites': zone.description()['limites'], 'pays': zone.description()['pays']}
     )
 
 
@@ -197,8 +199,8 @@ def index():
     if prix_max_filter is not None:
         query = query.filter(Bien.prix <= prix_max_filter)
 
-    # Tous les biens filtrés pour le clustering de la carte (Leaflet)
-    all_biens_map = [b.to_map_dict() for b in query.all()]
+    # Tous les biens filtrés pour la carte, limitée aux pays couverts
+    all_biens_map = [b.to_map_dict() for b in query.filter(Bien.pays.in_(PAYS)).all()]
 
     # Pagination ordonnée par date d'ajout décroissante
     pagination = (
@@ -426,7 +428,7 @@ def admin_dashboard():
         'Grade C (Audit Renforcé < 80)': sum(1 for b in stats_biens if (b.score_securite or 0) < 80)
     }
 
-    # 3. Répartition Panafricaine Géographique
+    # 3. Répartition géographique
     all_countries = sorted(list(set(b.pays for b in biens if b.pays)))
     pays_data = {}
     for p in all_countries:

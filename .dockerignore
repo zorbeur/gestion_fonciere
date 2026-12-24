@@ -17,3 +17,6 @@ requirements-dev.txt
 Dockerfile
 docker-compose*.yml
 README.md
+# Installées dans l'image par l'étape « front » du Dockerfile
+node_modules
+static/vendor

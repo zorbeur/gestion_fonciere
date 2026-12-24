@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% from "_composants.html" import carte, grade, prix, statut_visite with context %}
 
-{% block title %}Gestion Foncière Afrique - Terrains et biens titrés{% endblock %}
+{% block title %}Gestion Foncière Afrique de l'Ouest - Terrains et biens titrés{% endblock %}
 
 {% block hero %}
 {% set f_type, f_statut, f_pays = request.args.get('type_bien'), request.args.get('statut'), request.args.get('pays') %}
 <section class="hero">
     <div class="container">
         <h1>Vérifiez le titre avant d'acheter</h1>
-        <p>Terrains, villas et appartements dans {{ pays_disponibles|length }} pays d'Afrique. Chaque fiche indique ce qui a été contrôlé et ce qui reste à vérifier.</p>
+        <p>Terrains, villas et appartements dans {{ pays_disponibles|length }} pays d'Afrique de l'Ouest. Chaque fiche indique ce qui a été contrôlé et ce qui reste à vérifier.</p>
 
         <div class="search-tabs">
             <button type="button" class="search-tab {% if not f_statut and f_type != 'terrain' %}active{% endif %}" onclick="applyDeckTab('', '')">Tous les biens</button>
@@ -157,12 +157,7 @@ function switchViewMode(mode) {
 
 function initEditorialClusterMap() {
     if (!currentMap && document.getElementById('mapView')) {
-        currentMap = L.map('mapView').setView([14.72, -17.45], 11);
-
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            attribution: '© OpenStreetMap contributors'
-        }).addTo(currentMap);
+        currentMap = creerCarte('mapView');
 
         markersCluster = L.markerClusterGroup({
             showCoverageOnHover: false,

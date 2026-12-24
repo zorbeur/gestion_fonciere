@@ -1,21 +1,27 @@
-# 🌍 GESTION FONCIÈRE AFRIQUE
-### Plateforme Panafricaine de Conservation Cadastrale & Transactions Sécurisées
+# 🌍 GESTION FONCIÈRE AFRIQUE DE L'OUEST
+### Plateforme de Conservation Cadastrale & Transactions Sécurisées
 
-> **L'Art de la Terre & du Patrimoine Titré d'Exception en Afrique.**
-> Conçue pour éradiquer l'insécurité foncière (double vente, empiètements de limites, litiges coutumiers non purgés) et valoriser le patrimoine foncier à l'échelle continentale.
+> **L'Art de la Terre & du Patrimoine Titré d'Exception en Afrique de l'Ouest.**
+> Conçue pour éradiquer l'insécurité foncière (double vente, empiètements de limites, litiges coutumiers non purgés) et valoriser le patrimoine foncier.
 
 ---
 
 ## 🏛️ Vue d'ensemble
 
-**Gestion Foncière Afrique** est une plateforme web immobilière et cadastrale de nouvelle génération, adaptée aux réalités juridiques et économiques du continent africain. Elle couvre les juridictions majeures d'Afrique de l'Ouest, Centrale et de l'Est :
+**Gestion Foncière Afrique de l'Ouest** est une plateforme web immobilière et cadastrale. Le dépôt de biens est ouvert dans quatre pays :
 
-* 🇸🇳 **Sénégal** : Titre Foncier (TF) & Baux d'État (Dakar, Almadies, Diamniadio, Petite Côte / Saly)
-* 🇨🇮 **Côte d'Ivoire** : Arrêté de Concession Définitive (ACD) (Abidjan Cocody, Assinie, Grand-Bassam)
-* 🇨🇲 **Cameroun** : Titre Foncier (TF) & Baux Emphytéotiques (Douala Bonanjo, Kribi, Yaoundé)
+* 🇸🇳 **Sénégal** : Titre Foncier (TF) et baux d'État (Dakar, Diamniadio, Saly)
+* 🇨🇮 **Côte d'Ivoire** : Arrêté de Concession Définitive (ACD) (Abidjan, Assinie)
 * 🇧🇯 **Bénin** : Certificat de Propriété Foncière (CPF) (Cotonou, Calavi, Ouidah)
-* 🇷🇼 **Rwanda** : UPID / Cadastre Numérique Freehold (Kigali Innovation Hub)
-* 🇹🇬 **Togo** : Titre Foncier (TF) & Droits Coutumiers Purifiés (Lomé Maritime)
+* 🇹🇬 **Togo** : Titre Foncier (TF) et droits coutumiers purgés (Lomé, Aného)
+
+### Zone couverte
+
+Les cartes sont bornées à l'Afrique de l'Ouest continentale et le reste du monde est masqué. Au dépôt et à la modification, le serveur refuse une position située hors du pays déclaré, avec environ 5 km de tolérance : les frontières utilisées (`data/afrique_ouest.geojson`, Natural Earth 1:10m, domaine public) sont généralisées et n'ont aucune valeur juridique.
+
+Pour ouvrir un pays, l'ajouter à `PAYS` dans `models.py` : ses frontières sont déjà dans le fichier de données (15 pays).
+
+Les annonces antérieures situées ailleurs restent en base et au catalogue, mais n'apparaissent plus sur la carte générale et ne peuvent plus être modifiées sans changer de pays.
 
 ---
 
@@ -40,8 +46,8 @@ Chaque parcelle ou domaine répertorié dispose d'un **Passeport Foncier Sécuri
 
 * 📈 **Tableau de Bord Exécutif BI (Administration)** :
   * 6 Macro-KPIs financiers (Valeur globale en Milliards FCFA, superficies en hectares, prix moyen au m², indice de confiance moyen).
-  * 4 Visualisations interactives (Chart.js) : Répartition des régimes fonciers, valorisation par hubs pays, pyramide du risque foncier, croissance historique sur 5+ ans (2021-2026).
-  * Filtre interactif par Hub Panafricain permettant d'isoler les métriques pour un pays spécifique.
+  * 4 Visualisations interactives (Chart.js) : Répartition des régimes fonciers, valorisation par pays, pyramide du risque foncier, croissance historique sur 5+ ans (2021-2026).
+  * Filtre par pays permettant d'isoler les métriques pour un pays spécifique.
 * 💱 **Moteur Multi-Devises Réactif** :
   * Bascule instantanée entre **FCFA (XOF/XAF)**, **€ EUR** (parité fixe) et **$ USD** pour les acheteurs locaux et la diaspora africaine.
 * 🧮 **Simulateur de Frais d'Acquisition Notariée** :
@@ -84,6 +90,8 @@ docker compose down                             # arrêt (ajouter -v EFFACE les 
 ```
 
 `MYSQL_PASSWORD` n'est pris en compte qu'à la création du volume `db_data` : le modifier ensuite dans `.env` ne change pas le mot de passe en base.
+
+L'image contient tout le nécessaire : code, frontières et bibliothèques d'interface (Bootstrap, Leaflet, Chart.js, icônes, polices), installées par une étape Node du `Dockerfile`. Aucun CDN n'est appelé. Seules les tuiles du fond de carte viennent d'OpenStreetMap.
 
 #### Emails
 
@@ -134,6 +142,7 @@ Un bien ne peut être ni validé ni certifié tant que ses alertes n'ont pas ét
 ```bash
 python -m venv venv && source venv/bin/activate   # Windows : .\venv\Scripts\activate
 pip install -r requirements-dev.txt
+npm ci --ignore-scripts && npm run vendor         # bibliothèques d'interface (Node 20+)
 cp .env.example .env                              # DEBUG=true en développement
 flask db upgrade
 flask create-admin

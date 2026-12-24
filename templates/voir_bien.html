@@ -308,11 +308,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const lat = {{ bien.latitude }};
     const lng = {{ bien.longitude }};
     if (document.getElementById('map') && !isNaN(lat) && !isNaN(lng)) {
-        const map = L.map('map').setView([lat, lng], 15);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            attribution: '© OpenStreetMap contributors'
-        }).addTo(map);
+        const map = creerCarte('map', { libre: {{ (bien.pays not in pays_disponibles)|tojson }} });
+        map.setView([lat, lng], 15);
 
         const contour = {{ bien.contour|tojson }};
         const marker = L.marker([lat, lng]).addTo(map);

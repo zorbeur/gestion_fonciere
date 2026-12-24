@@ -126,8 +126,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<!-- Chart.js CDN -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.js"></script>
+<script src="{{ url_for('static', filename='vendor/chart/chart.umd.js') }}"></script>
 
 <script>
 // Une seule teinte par graphique : les libellés portent l'identité, la longueur porte la valeur.
@@ -139,7 +138,7 @@ const valeursDirectes = {
         const horizontal = c.options.indexAxis === 'y';
         c.ctx.save();
         c.ctx.fillStyle = '#11161d';
-        c.ctx.font = '600 12px "DM Sans", sans-serif';
+        c.ctx.font = '600 12px "DM Sans Variable", sans-serif';
         c.ctx.textAlign = horizontal ? 'left' : 'center';
         c.ctx.textBaseline = horizontal ? 'middle' : 'bottom';
         c.getDatasetMeta(0).data.forEach((barre, i) => {
@@ -174,8 +173,8 @@ function barres(id, labels, valeurs, { horizontal = false, unite = '' } = {}) {
 
 document.addEventListener('DOMContentLoaded', async () => {
     // Chart.js mesure les libellés : attendre la police évite qu'ils soient tronqués
-    await Promise.race([document.fonts.load('12px "DM Sans"').catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
-    Chart.defaults.font.family = "'DM Sans', sans-serif";
+    await Promise.race([document.fonts.load('12px "DM Sans Variable"').catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+    Chart.defaults.font.family = "'DM Sans Variable', sans-serif";
     const pays = {{ stats.pays_data | tojson }};
     const parValeur = Object.entries(pays).sort((a, b) => b[1].valeur - a[1].valeur);
     barres('gradesChart', ['A+ (95-100)', 'A (88-94)', 'B (80-87)', 'C (0-79)'], {{ stats.grades_counts.values()|list|tojson }}, { horizontal: true, unite: ' biens' });

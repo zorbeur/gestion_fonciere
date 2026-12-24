@@ -1,3 +1,10 @@
+# --- Bibliothèques d'interface : aucune dépendance à un CDN à l'exécution
+FROM node:24-alpine AS front
+WORKDIR /front
+COPY package.json package-lock.json vendor.mjs ./
+RUN npm ci --ignore-scripts --no-audit --no-fund && npm run vendor
+
+# --- Application
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -14,6 +21,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
+COPY --from=front /front/static/vendor static/vendor
 
 # Seuls les téléversements et les pièces privées sont accessibles en écriture
 RUN chmod 755 docker-entrypoint.sh && install -d -o foncier -g foncier -m 700 documents \

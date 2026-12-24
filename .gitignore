@@ -31,3 +31,7 @@ Thumbs.db
 # Logs
 *.log
 .pytest_cache/
+
+# Bibliothèques d'interface (npm ci && npm run vendor)
+node_modules/
+/static/vendor/

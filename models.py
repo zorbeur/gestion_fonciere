@@ -14,22 +14,21 @@ db = SQLAlchemy()
 TYPES_BIEN = {'terrain': 'Terrain', 'maison': 'Villa / Maison', 'appartement': 'Appartement'}
 STATUTS = {'vente': 'À vendre', 'location': 'À louer'}
 ROLES = {'client': 'Client / Investisseur', 'cooperateur': 'Coopérateur Foncier', 'admin': 'Administrateur'}
-PAYS = {
-    'Sénégal': '🇸🇳', "Côte d'Ivoire": '🇨🇮', 'Cameroun': '🇨🇲',
-    'Bénin': '🇧🇯', 'Rwanda': '🇷🇼', 'Togo': '🇹🇬',
-}
+# Pays ouverts au dépôt. Tout pays de data/afrique_ouest.geojson peut être ajouté ici.
+PAYS = {'Sénégal': '🇸🇳', "Côte d'Ivoire": '🇨🇮', 'Bénin': '🇧🇯', 'Togo': '🇹🇬'}
 REGIMES = {
     'titre_foncier': 'Titre Foncier (TF)',
     'acd': 'Arrêté de Concession Définitive (ACD)',
     'cpf': 'Certificat de Propriété Foncière (CPF)',
-    'upid': 'UPID / Freehold (Rwanda)',
     'bail': "Bail Emphytéotique de l'État",
     'coutumier_purge': 'Droit Coutumier Approuvé & Purgé',
 }
+# Plus proposé depuis que la plateforme se limite à l'Afrique de l'Ouest ; des annonces peuvent le porter
+ANCIENS_REGIMES = {'upid': 'UPID / Freehold (Rwanda)'}
 
 REGIMES_COURTS = {
     'titre_foncier': 'Titre foncier', 'acd': 'ACD', 'cpf': 'CPF',
-    'upid': 'UPID', 'bail': 'Bail emphytéotique', 'coutumier_purge': 'Droit coutumier',
+    'bail': 'Bail emphytéotique', 'coutumier_purge': 'Droit coutumier',
 }
 
 TYPES_DOCUMENT = {
@@ -159,7 +158,7 @@ class Bien(db.Model):
 
     @property
     def regime_label(self):
-        return REGIMES.get(self.regime_foncier, REGIMES['titre_foncier'])
+        return (REGIMES | ANCIENS_REGIMES).get(self.regime_foncier, REGIMES['titre_foncier'])
 
     @property
     def grade_securite(self):

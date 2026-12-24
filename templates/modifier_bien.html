@@ -104,7 +104,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.css">
-<script src="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.min.js"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/geoman/leaflet-geoman.css') }}">
+<script src="{{ url_for('static', filename='vendor/geoman/leaflet-geoman.min.js') }}"></script>
 <script src="{{ url_for('static', filename='js/localisation.js') }}"></script>
 {% endblock %}

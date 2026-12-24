@@ -1,0 +1,18 @@
+{
+  "name": "gestion-fonciere-front",
+  "private": true,
+  "description": "Bibliothèques d'interface servies par l'application (copiées dans static/vendor)",
+  "scripts": {
+    "vendor": "node vendor.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "5.2.8",
+    "@fontsource/syne": "5.2.7",
+    "@fortawesome/fontawesome-free": "6.5.1",
+    "@geoman-io/leaflet-geoman-free": "2.20.9",
+    "bootstrap": "5.3.0",
+    "chart.js": "4.4.9",
+    "leaflet": "1.9.4",
+    "leaflet.markercluster": "1.5.3"
+  }
+}

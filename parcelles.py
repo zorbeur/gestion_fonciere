@@ -12,9 +12,10 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import joinedload
 
 import geometrie
+import zone
 from comptes import role_required
 from dossiers import journaliser
-from models import Bien, db
+from models import PAYS, Bien, db
 from services import FormulaireInvalide, lire_motif
 
 bp = Blueprint('parcelles', __name__)
@@ -110,6 +111,14 @@ def compter_alertes(biens):
 
 # --- Routes ------------------------------------------------------------------------------
 
+@bp.route('/zone.json')
+def masque_zone():
+    """Masque GeoJSON de tout ce qui se trouve hors de l'Afrique de l'Ouest."""
+    reponse = jsonify(zone.description()['masque'])
+    reponse.headers['Cache-Control'] = 'public, max-age=86400'
+    return reponse
+
+
 @bp.route('/api/contour', methods=['POST'])
 @login_required
 def analyser_contour():
@@ -122,11 +131,14 @@ def analyser_contour():
         if len(contenu) > TAILLE_MAX_IMPORT:
             raise geometrie.ContourInvalide('Fichier trop volumineux : 1 Mo maximum.')
         contour = geometrie.lire(contenu)
+        latitude, longitude = geometrie.centre(contour)
+        pays = zone.pays_de(latitude, longitude)
+        if pays is None:
+            raise geometrie.ContourInvalide(f"Parcelle hors de la zone couverte ({', '.join(PAYS)}).")
     except geometrie.ContourInvalide as e:
         return jsonify({'success': False, 'message': str(e)}), 400
-    latitude, longitude = geometrie.centre(contour)
     return jsonify({'success': True, 'contour': contour, 'surface': round(geometrie.surface(contour)),
-                    'latitude': latitude, 'longitude': longitude})
+                    'latitude': latitude, 'longitude': longitude, 'pays': pays})
 
 
 @bp.route('/biens/<int:bien_id>/alertes', methods=['POST'])

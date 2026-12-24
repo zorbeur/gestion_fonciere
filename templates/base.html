@@ -4,22 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{% block title %}Gestion Foncière Afrique - Terrains et biens titrés{% endblock %}</title>
+    <title>{% block title %}Gestion Foncière Afrique de l'Ouest - Terrains et biens titrés{% endblock %}</title>
     
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Syne:wght@700&display=swap" rel="stylesheet">
-    
-    <!-- Font Awesome 6.5 -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    
-    <!-- Bootstrap 5.3 -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    
-    <!-- Leaflet & MarkerCluster CSS -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
+    <!-- Bibliothèques embarquées : voir package.json et vendor.mjs -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/dm-sans/opsz.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/syne/700.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/markercluster/MarkerCluster.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/markercluster/MarkerCluster.Default.css') }}">
     
     <!-- Design System Créatif Sahel Modernist -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -122,7 +116,7 @@
                 <span class="brand-mark" aria-hidden="true">GF</span>
                 <span class="brand-name">Gestion Foncière</span>
                     </div>
-                    <p class="mb-3" style="max-width: 44ch;">Terrains et biens immobiliers en Afrique, avec l'état de vérification de chaque titre : notaire, géomètre, bornage et absence de litige.</p>
+                    <p class="mb-3" style="max-width: 44ch;">Terrains et biens immobiliers en Afrique de l'Ouest, avec l'état de vérification de chaque titre : notaire, géomètre, bornage et absence de litige.</p>
                     <div>+221 33 800 00 00</div>
                     <a href="mailto:conciergerie@gestionfonciere.africa">conciergerie@gestionfonciere.africa</a>
                 </div>
@@ -143,18 +137,20 @@
                     </ul>
                 </nav>
             </div>
-            <div class="site-footer-end">© 2026 Gestion Foncière Afrique. Réalisé par zorbeur.</div>
+            <div class="site-footer-end">© 2026 Gestion Foncière Afrique de l'Ouest. Réalisé par zorbeur.</div>
         </div>
     </footer>
 
     <!-- Scripts Bootstrap, Leaflet et MarkerCluster -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+    <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/markercluster/leaflet.markercluster.js') }}"></script>
     
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script>const ZONE = {{ dict(zone, masque=url_for('parcelles.masque_zone'))|tojson }};</script>
+    <script src="{{ url_for('static', filename='js/carte.js') }}"></script>
     <script>
-    // --- MOTEUR DE DEVISES PANAFRICAINES & INTERNATIONALES ---
+    // --- DEVISES D'AFFICHAGE ---
     const CURRENCY_RATES = {
         'FCFA': 1.0,
         'EUR': 655.957, // Parité fixe zone franc

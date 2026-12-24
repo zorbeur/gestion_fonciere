@@ -7,6 +7,7 @@ from flask import current_app
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 import geometrie
+import zone
 from models import PAYS, REGIMES, STATUTS, TYPES_BIEN, Media, db
 
 IMAGE_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
@@ -69,6 +70,9 @@ def lire_formulaire_bien(form):
             raise FormulaireInvalide(str(e)) from None
         # Le contour fait foi : la position en est déduite
         valeurs['latitude'], valeurs['longitude'] = geometrie.centre(valeurs['contour'])
+    if not zone.est_dans(valeurs['pays'], valeurs['latitude'], valeurs['longitude']):
+        raise FormulaireInvalide(f"La position indiquée n'est pas dans le pays choisi ({valeurs['pays']}). "
+                                 'Corrigez le pays ou déplacez le bien sur la carte.')
     return valeurs
 
 

@@ -7,12 +7,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const position = () => [parseFloat(latInput.value), parseFloat(lngInput.value)];
     const connue = position().every(Number.isFinite);
 
-    // Sans position connue, vue d'ensemble de l'Afrique de l'Ouest et centrale
-    const map = L.map('map').setView(connue ? position() : [7, 2], connue ? 15 : 4);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '© OpenStreetMap contributors'
-    }).addTo(map);
+    const map = creerCarte('map');
+    if (connue) map.setView(position(), 15);
 
     let marker = null, contour = null, surface = null, demande = 0;
 
@@ -29,6 +25,13 @@ document.addEventListener('DOMContentLoaded', () => {
         lngInput.value = lng.toFixed(6);
         placer();
     });
+    // Sans position, le choix du pays recentre la carte. Sans animation : Leaflet ignore
+    // tout cadrage demandé pendant un zoom animé, dont celui d'un contour importé aussitôt
+    const cadrerPays = () => {
+        const limites = ZONE.pays[$('pays').value];
+        if (limites && !contour && !marker) map.fitBounds(limites, { animate: false });
+    };
+    $('pays').addEventListener('change', cadrerPays);
     [latInput, lngInput].forEach(input => input.addEventListener('change', placer));
 
     // --- Contour
@@ -61,6 +64,7 @@ document.addEventListener('DOMContentLoaded', () => {
             latInput.value = data.latitude;
             lngInput.value = data.longitude;
             surface = data.surface;
+            if (!$('pays').value) $('pays').value = data.pays;
             const lisible = surface.toLocaleString('fr-FR');
             dire(`Surface du contour : ${lisible} m². Déplacez un sommet pour corriger.`);
             btnSurface.textContent = `Utiliser ${lisible} m² comme superficie`;
@@ -96,7 +100,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const afficher = geometrie => {
         adopter(L.geoJSON(geometrie, { style: STYLE }).getLayers()[0].addTo(map));
-        map.fitBounds(contour.getBounds(), { padding: [30, 30], maxZoom: 18 });
+        map.fitBounds(contour.getBounds(), { padding: [30, 30], maxZoom: 18, animate: false });
     };
 
     if (map.pm) {
@@ -152,4 +156,5 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
     placer();
+    cadrerPays();
 });
