@@ -85,12 +85,14 @@ L'application est servie sur `http://localhost:5000` (port modifiable via `PORT`
 | `web` | Python 3.13 / Gunicorn, utilisateur non-root | volumes `uploads_data` (photos) et `documents_data` (pièces privées) |
 | `redis` | Redis 8, compteurs anti-force brute | aucune |
 | `db` | MySQL 8.4 LTS, non exposé sur l'hôte | volume `db_data` |
+| `sauvegarde` | copie quotidienne de la base et des fichiers | dossier `./sauvegardes` de l'hôte |
+| `caddy` | HTTPS, en production seulement | volume `caddy_data` (certificats) |
 
 ```bash
 docker compose logs -f web                      # journaux
 docker compose exec web flask create-admin      # ajouter un administrateur
 docker compose exec db sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"'
-docker compose down                             # arrêt (ajouter -v EFFACE les données)
+docker compose down                             # arrêt (ajouter -v EFFACE les données, sauf ./sauvegardes)
 ```
 
 `MYSQL_PASSWORD` n'est pris en compte qu'à la création du volume `db_data` : le modifier ensuite dans `.env` ne change pas le mot de passe en base.
@@ -118,11 +120,38 @@ Les liens de confirmation durent 24 h, ceux de réinitialisation 1 h et ne serve
 | Demande de visite | 20 / h par IP |
 | Demande d'accès à un dossier | 20 / h par compte |
 
-**En production** : placer un reverse proxy TLS (Caddy, Traefik, Nginx) devant le port 5000, passer `SESSION_COOKIE_SECURE=true`, `PUBLIC_URL=https://…` et `TRUSTED_PROXIES=1` (le proxy doit transmettre `X-Forwarded-For`, `X-Forwarded-Proto` et `X-Forwarded-Host`), restreindre le port 5000 au proxy et laisser `DEMO_MODE=false`.
+#### Mise en production (HTTPS)
+
+1. Faire pointer le domaine (enregistrement DNS `A`, et `AAAA` si le serveur a une IPv6) vers le serveur, et ouvrir les ports 80 et 443.
+2. Dans `.env`, décommenter `COMPOSE_FILE`, `COMPOSE_PATH_SEPARATOR` et `DOMAINE`, et laisser `DEMO_MODE=false`.
+3. `docker compose up -d --build`
+
+Caddy obtient le certificat Let's Encrypt, le renouvelle et redirige HTTP vers HTTPS. Le port 5000 n'est plus publié, les cookies sont réservés au HTTPS et les liens des emails utilisent le domaine. En cas de problème de certificat : `docker compose logs caddy`. Avec `DOMAINE=localhost`, un certificat local (non reconnu par le navigateur) permet un essai.
+
+Derrière un autre reverse proxy TLS, ne pas activer ces lignes : régler soi-même `SESSION_COOKIE_SECURE=true`, `PUBLIC_URL=https://…` et `TRUSTED_PROXIES=1` (le proxy doit transmettre `X-Forwarded-For`, `X-Forwarded-Proto` et `X-Forwarded-Host`), et restreindre le port 5000 au proxy.
+
+#### Sauvegardes
+
+Le service `sauvegarde` copie chaque jour la base, les photos et les pièces privées dans `./sauvegardes` (`SAUVEGARDE_DIR`), et garde 14 jours. Une échéance manquée est rattrapée au démarrage. `docker compose ps` affiche `unhealthy` si la dernière sauvegarde a plus de 26 heures.
+
+```bash
+docker compose exec sauvegarde bash /sauvegarde.sh sauvegarder   # sauvegarde immédiate
+docker compose exec sauvegarde bash /sauvegarde.sh lister
+
+# Restaurer : remplace TOUTES les données actuelles, mises de côté dans « …_avant-restauration »
+docker compose stop web sauvegarde
+docker compose run --rm restauration 2026-01-31_030000
+docker compose start web sauvegarde
+```
+
+* **Copier ce dossier hors du serveur** (`rsync`, stockage distant) : une panne de disque emporterait sinon les données et leurs sauvegardes.
+* Il contient des données personnelles en clair : il n'est lisible que par `root`, chiffrer la copie distante.
+* `.env` n'y figure pas : le conserver séparément.
+* Sur un nouveau serveur : copier `.env` et `sauvegardes/`, lancer `docker compose up -d --build`, puis restaurer.
 
 #### Pièces justificatives et historique
 
-Les pièces (PDF, JPG, PNG) sont stockées hors de `static/`, dans `DOCUMENTS_FOLDER`, et servies après contrôle d'accès : administration, propriétaire, puis personnes qu'il autorise tant que l'annonce est en ligne. **Sauvegarder le volume `documents_data` avec la base** : l'un sans l'autre est inexploitable.
+Les pièces (PDF, JPG, PNG) sont stockées hors de `static/`, dans `DOCUMENTS_FOLDER`, et servies après contrôle d'accès : administration, propriétaire, puis personnes qu'il autorise tant que l'annonce est en ligne.
 
 Chaque dépôt, modification, audit, validation, refus, certification, décision d'accès et consultation par un tiers est consigné dans la table `evenement`, conservée après la suppression du bien (`/admin/journal`). Elle contient des noms et des emails : prévoir une durée de conservation conforme à la loi applicable.
 

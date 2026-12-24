@@ -1,0 +1,37 @@
+# Production : HTTPS devant l'application, qui n'est plus joignable directement.
+# Activé par COMPOSE_FILE dans .env (voir .env.example). Docker Compose 2.24.4 minimum.
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      DOMAINE: ${DOMAINE:?définir DOMAINE dans .env (ex. foncier.example.com)}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data        # certificats : à conserver, leur émission est limitée
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+
+  web:
+    ports: !reset []
+    environment:
+      SESSION_COOKIE_SECURE: "true"
+      TRUSTED_PROXIES: "1"
+      PUBLIC_URL: https://${DOMAINE}
+
+volumes:
+  caddy_data:
+  caddy_config:

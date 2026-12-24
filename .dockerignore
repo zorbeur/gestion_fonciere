@@ -20,3 +20,7 @@ README.md
 # Installées dans l'image par l'étape « front » du Dockerfile
 node_modules
 static/vendor
+
+# Données personnelles et outillage du serveur
+/sauvegardes
+/docker

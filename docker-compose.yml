@@ -66,6 +66,55 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  # Copie quotidienne de la base et des fichiers dans SAUVEGARDE_DIR, sur l'hôte
+  sauvegarde: &sauvegarde
+    image: mysql:8.4  # mysqldump de la même version que le serveur
+    restart: unless-stopped
+    init: true
+    depends_on:
+      web:
+        condition: service_healthy
+    entrypoint: ["bash", "/sauvegarde.sh"]
+    command: ["planifier"]
+    environment:
+      MYSQL_USER: ${MYSQL_USER:-foncier}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?définir MYSQL_PASSWORD dans .env}
+      MYSQL_DB: ${MYSQL_DB:-mop}
+      SAUVEGARDE_HEURE: ${SAUVEGARDE_HEURE:-03:00}
+      SAUVEGARDE_JOURS: ${SAUVEGARDE_JOURS:-14}
+    volumes:
+      - ./docker/sauvegarde.sh:/sauvegarde.sh:ro
+      - ${SAUVEGARDE_DIR:-./sauvegardes}:/sauvegardes
+      - uploads_data:/donnees/uploads:ro
+      - documents_data:/donnees/documents:ro
+    healthcheck:
+      test: ["CMD", "bash", "/sauvegarde.sh", "sante"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 5m
+      start_interval: 5s
+    security_opt:
+      - no-new-privileges:true
+
+  # À la demande seulement : docker compose run --rm restauration NOM
+  restauration:
+    <<: *sauvegarde
+    profiles: ["outils"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["bash", "/sauvegarde.sh", "restaurer"]
+    command: []
+    volumes:
+      - ./docker/sauvegarde.sh:/sauvegarde.sh:ro
+      - ${SAUVEGARDE_DIR:-./sauvegardes}:/sauvegardes
+      - uploads_data:/donnees/uploads
+      - documents_data:/donnees/documents
+    healthcheck:
+      disable: true
+
 volumes:
   db_data:
   uploads_data:

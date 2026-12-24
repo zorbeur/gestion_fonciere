@@ -35,3 +35,6 @@ Thumbs.db
 # Bibliothèques d'interface (npm ci && npm run vendor)
 node_modules/
 /static/vendor/
+
+# Sauvegardes : données personnelles
+/sauvegardes/

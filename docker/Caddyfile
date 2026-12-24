@@ -1,0 +1,10 @@
+# HTTPS : Caddy obtient et renouvelle seul le certificat, et redirige HTTP vers HTTPS.
+{$DOMAINE} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	# Légèrement au-dessus de la limite de l'application (16 Mo), qui affiche un message clair
+	request_body {
+		max_size 20MB
+	}
+	reverse_proxy web:5000
+}
